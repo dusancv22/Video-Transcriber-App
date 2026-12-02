@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<!--
+  Architecture diagram for the README ("How it works").
+  Render both PNGs with:  python docs/diagrams/render.py   (see docs/diagrams/README.md)
+  Open this file with #dark at the end of the URL to preview the dark version.
+  Icons: Lucide (https://lucide.dev), ISC License. Palette matches src/ui/styles/modern_theme.py.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video Transcriber: how it works</title>
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --panel: #F1F7F6;
+    --panel-border: #DCEBE8;
+    --panel-label: #09564C;
+    --card: #FFFFFF;
+    --card-border: #DDE2E8;
+    --card-shadow: 0 1px 2px rgba(24, 32, 43, 0.06), 0 6px 16px rgba(24, 32, 43, 0.06);
+    --ink: #18202B;
+    --muted: #546071;
+    --chip: #E4F3F0;
+    --icon: #0F7A6C;
+    --arrow: #0F7A6C;
+    --badge: #0F7A6C;
+    --badge-text: #FFFFFF;
+    --pill: #FFFFFF;
+    --pill-border: #BFE0D9;
+    --pill-text: #09564C;
+  }
+  :root.dark {
+    --bg: #0D1117;
+    --panel: #111B1D;
+    --panel-border: #1E3532;
+    --panel-label: #7FD6C6;
+    --card: #161D25;
+    --card-border: #2A3541;
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.35);
+    --ink: #E6EDF3;
+    --muted: #9AA6B2;
+    --chip: #133029;
+    --icon: #4CC2AE;
+    --arrow: #3DB8A4;
+    --badge: #4CC2AE;
+    --badge-text: #0D1117;
+    --pill: #0D1117;
+    --pill-border: #24524B;
+    --pill-text: #7FD6C6;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #canvas {
+    position: relative;
+    width: 800px;
+    height: 648px;
+    background: var(--bg);
+  }
+
+  .panel {
+    position: absolute;
+    left: 28px;
+    width: 744px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 22px;
+  }
+  .panel-label {
+    position: absolute;
+    left: 20px;
+    top: 15px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--panel-label);
+  }
+
+  .card {
+    position: absolute;
+    width: 310px;
+    height: 76px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 16px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 15px;
+    box-shadow: var(--card-shadow);
+  }
+  .chip {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: var(--chip);
+    color: var(--icon);
+    display: grid;
+    place-items: center;
+  }
+  .chip svg { width: 22px; height: 22px; }
+  .title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .subtitle {
+    margin-top: 2px;
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .step {
+    position: absolute;
+    top: -10px;
+    left: -10px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--badge);
+    color: var(--badge-text);
+    border: 2px solid var(--panel);
+    font-size: 14px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+  }
+
+  svg.wires {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .wire {
+    fill: none;
+    stroke: var(--arrow);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+  .wire.optional { stroke-dasharray: 6 6; }
+  .head { fill: var(--arrow); }
+
+  .pill {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--pill);
+    border: 1px solid var(--pill-border);
+    color: var(--pill-text);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+</style>
+<script>
+  if (location.hash === "#dark") document.documentElement.classList.add("dark");
+</script>
+</head>
+<body>
+<div id="canvas">
+
+  <!-- Groups -->
+  <div class="panel" style="top: 28px; height: 256px;"><div class="panel-label">Input</div></div>
+  <div class="panel" style="top: 308px; height: 144px;"><div class="panel-label">Transcribe</div></div>
+  <div class="panel" style="top: 476px; height: 144px;"><div class="panel-label">Output</div></div>
+
+  <!-- Connectors (drawn under the cards) -->
+  <svg class="wires" width="800" height="648" viewBox="0 0 800 648" aria-hidden="true">
+    <defs>
+      <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse" markerUnits="strokeWidth">
+        <path class="head" d="M1 1.2 L9 5 L1 8.8 Z"/>
+      </marker>
+    </defs>
+    <!-- Desktop app -> 1 Extract audio -->
+    <path class="wire" d="M357 114 H440" marker-end="url(#head)"/>
+    <!-- 1 Extract -> 2 Level -->
+    <path class="wire" d="M599 153 V184" marker-end="url(#head)"/>
+    <!-- 2 Level -> 3 Split -->
+    <path class="wire" d="M443 226 H360" marker-end="url(#head)"/>
+    <!-- 3 Split -> 4 Transcribe -->
+    <path class="wire" d="M201 265 V352" marker-end="url(#head)"/>
+    <!-- 4 Transcribe -> 5 Merge and clean up -->
+    <path class="wire" d="M357 394 H440" marker-end="url(#head)"/>
+    <!-- 5 Merge -> Transcript -->
+    <path class="wire" d="M599 433 V520" marker-end="url(#head)"/>
+    <!-- 4 Transcribe -> Subtitles (optional) -->
+    <path class="wire optional" d="M201 433 V520" marker-end="url(#head)"/>
+  </svg>
+
+  <!-- Desktop app -->
+  <div class="card" style="left: 46px; top: 76px;">
+    <div class="chip">
+      <!-- lucide: monitor -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+    </div>
+    <div><div class="title">Desktop app</div><div class="subtitle">PyQt6 window, background worker</div></div>
+  </div>
+
+  <!-- 1 Extract audio -->
+  <div class="card" style="left: 444px; top: 76px;">
+    <div class="step">1</div>
+    <div class="chip">
+      <!-- lucide: audio-waveform -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/></svg>
+    </div>
+    <div><div class="title">Extract audio</div><div class="subtitle">FFmpeg, 16 kHz mono WAV</div></div>
+  </div>
+
+  <!-- 2 Level quiet audio -->
+  <div class="card" style="left: 444px; top: 188px;">
+    <div class="step">2</div>
+    <div class="chip">
+      <!-- lucide: volume-2 -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+    </div>
+    <div><div class="title">Level quiet audio</div><div class="subtitle">If quieter than −24 LUFS</div></div>
+  </div>
+
+  <!-- 3 Split long files -->
+  <div class="card" style="left: 46px; top: 188px;">
+    <div class="step">3</div>
+    <div class="chip">
+      <!-- lucide: scissors -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg>
+    </div>
+    <div><div class="title">Split long files</div><div class="subtitle">If over 25 min, 2.5 s overlap</div></div>
+  </div>
+
+  <!-- 4 Speech to text -->
+  <div class="card" style="left: 46px; top: 356px;">
+    <div class="step">4</div>
+    <div class="chip">
+      <!-- lucide: mic -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+    </div>
+    <div><div class="title">Speech to text</div><div class="subtitle">faster-whisper on GPU or CPU</div></div>
+  </div>
+
+  <!-- 5 Merge and clean up -->
+  <div class="card" style="left: 444px; top: 356px;">
+    <div class="step">5</div>
+    <div class="chip">
+      <!-- lucide: merge -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6 4-4 4 4"/><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22"/><path d="m20 22-5-5"/></svg>
+    </div>
+    <div><div class="title">Merge and clean up</div><div class="subtitle">Join chunks, drop repeated text</div></div>
+  </div>
+
+  <!-- Subtitles (optional) -->
+  <div class="card" style="left: 46px; top: 524px;">
+    <div class="chip">
+      <!-- lucide: captions -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></svg>
+    </div>
+    <div><div class="title">Subtitles</div><div class="subtitle">SRT, VTT, ASS; can be translated</div></div>
+  </div>
+
+  <!-- Transcript -->
+  <div class="card" style="left: 444px; top: 524px;">
+    <div class="chip">
+      <!-- lucide: file-text -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+    </div>
+    <div><div class="title">Transcript</div><div class="subtitle">name_transcript.txt</div></div>
+  </div>
+
+  <!-- Arrow labels -->
+  <div class="pill" style="left: 400px; top: 137px;">each file</div>
+  <div class="pill" style="left: 201px; top: 477px;">optional</div>
+
+</div>
+</body>
+</html>

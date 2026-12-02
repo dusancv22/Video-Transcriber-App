@@ -43,27 +43,15 @@ Turning recorded video into text by hand is slow, and online transcription servi
 
 The window runs on the main thread. When you press **Start processing**, a background worker takes files from the queue one at a time and reports progress back through Qt signals, so the interface stays responsive. Each file goes through this pipeline:
 
-```mermaid
-flowchart LR
-    A["Video or audio file"] --> B["FFmpeg: extract 16 kHz mono audio"]
-    B --> C{"Quieter than -24 LUFS?"}
-    C -- yes --> D["Normalize loudness"]
-    C -- no --> E{"Longer than 25 min?"}
-    D --> E
-    E -- yes --> F["Split into chunks with 2.5 s overlap"]
-    E -- no --> G["faster-whisper on GPU or CPU"]
-    F --> G
-    G --> H["Merge chunks, remove repeated text"]
-    H --> I["Text clean-up"]
-    I --> J["name_transcript.txt"]
-    G -. optional .-> K["Subtitles from word timestamps"]
-    K --> L[".srt / .vtt / .ass"]
-    L -. optional .-> M["Translate with Helsinki-NLP"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.png">
+  <img src="docs/images/architecture-light.png" alt="Each queued file goes through FFmpeg to 16 kHz mono audio, is levelled if quieter than -24 LUFS and split into overlapping chunks if longer than 25 minutes, is transcribed by faster-whisper on the GPU or CPU, then merged and cleaned into name_transcript.txt. Subtitles in SRT, VTT or ASS are optional and can be translated." width="100%">
+</picture>
 
 - Long recordings are split into 25-minute chunks that overlap slightly, so no words are lost at the cut. The overlap is removed again when the chunks are merged.
 - Subtitle cues that look like Whisper hallucinations (walls of repeated words) are dropped.
 - Output files are UTF-8 with a byte-order mark, so non-English text opens correctly in Windows apps.
+- The diagram's source is [`docs/diagrams/architecture.html`](docs/diagrams/architecture.html); see [`docs/diagrams/README.md`](docs/diagrams/README.md) to re-render it.
 
 ## Tech stack
 
