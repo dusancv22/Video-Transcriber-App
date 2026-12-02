@@ -73,15 +73,19 @@ This is a PyQt6-based video transcription application using a 4-layer modular ar
 
 2. **Business Logic Layer** - `src/transcription/`
    - `transcription_pipeline.py`: Orchestrates video→text workflow
-   - `whisper_manager.py`: Manages Whisper model loading and transcription
+   - `enhanced_whisper_manager.py`: Manages faster-whisper model loading and transcription (word-level timestamps)
+   - `transcriber.py`: High-level transcription facade used by the pipeline
    - `progress_tracker.py`: Tracks processing progress across components
 
 3. **Data Processing Layer** - `src/audio_processing/` & `src/post_processing/`
    - `converter.py`: Media-to-audio conversion (FFmpeg, 16kHz mono WAV) + duration-based splitting with overlap
    - `optimizer.py`: Audio quality pass — loudness analysis, conditional normalization of quiet audio
    - `vad_manager.py`: Silero VAD speech-region detection
-   - `text_processor.py`: Post-processing for formatting and cleanup
+   - `text_processor.py` / `advanced_text_processor.py`: Post-processing for formatting and cleanup
    - `combiner.py`: Intelligent text combination with overlap removal
+   - `exporter.py`: Transcript/subtitle file output (UTF-8 BOM)
+   - `src/subtitles/`: Subtitle generation — `subtitle_generator.py`, `word_based_subtitle_generator.py`, `smart_timing_estimator.py`
+   - `src/translation/`: Subtitle translation — `subtitle_translator.py` + Helsinki-NLP engine (`engines/helsinki_translator.py`)
 
 4. **Infrastructure Layer** - `src/input_handling/` & `src/utils/`
    - `queue_manager.py`: Thread-safe queue with status tracking
