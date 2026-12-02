@@ -1,214 +1,74 @@
-# Building Video Transcriber Executable
+# Building the Windows app
 
-## Prerequisites
+The app is packaged with PyInstaller using [`VideoTranscriber-Full.spec`](../../VideoTranscriber-Full.spec). It produces a one-folder build: an `.exe` next to an `_internal` folder with Python, Qt, PyTorch and the other libraries. A one-folder build starts much faster than a single-file `.exe`, which would unpack several gigabytes to a temp folder on every launch.
 
-1. **Python Environment**: Ensure you're in the virtual environment
-   ```bash
-   venv\Scripts\activate
-   ```
+## Build
 
-2. **Install PyInstaller**: 
-   ```bash
-   pip install pyinstaller==6.5.0
-   ```
+From the project folder, with the virtual environment set up as in the README:
 
-3. **Install All Dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-## Build Methods
-
-### Method 1: Quick Build (Smaller, Requires Dependencies)
-
-```bash
-pyinstaller --onefile --windowed run.py
+```bat
+venv\Scripts\activate
+pip install -r requirements.txt
+pyinstaller VideoTranscriber-Full.spec --clean --noconfirm
 ```
 
-This creates a single executable but may require users to have certain dependencies installed.
+PyInstaller is already listed in `requirements.txt`.
 
-### Method 2: Full Build with All Dependencies (Recommended)
+The result is:
 
-The project includes a pre-configured spec file for complete builds:
-
-```bash
-pyinstaller VideoTranscriber-Full.spec
+```
+dist\VideoTranscriber\
+  VideoTranscriber.exe
+  _internal\
 ```
 
-This includes:
-- All Python dependencies
-- Whisper models
-- FFmpeg binaries
-- Translation models support
-- All required DLLs
+Ship the whole `dist\VideoTranscriber` folder. The `.exe` does not run on its own without `_internal`.
 
-### Method 3: Custom Build with Hidden Imports
+## What is and is not bundled
 
-If you need to create a new spec file with all translation dependencies:
+| Bundled | Not bundled |
+|---|---|
+| Python runtime, PyQt6, faster-whisper / CTranslate2, PyTorch, Transformers, pysubs2, langdetect data, app icons | FFmpeg: must be on the user's `PATH` |
+| | Whisper models: downloaded from Hugging Face on first use (76 MB for `tiny` up to 2.9 GB for `large`) |
+| | Translation models: downloaded per language pair on first use |
 
-```bash
-pyinstaller --name="VideoTranscriber" ^
-    --windowed ^
-    --onefile ^
-    --icon="assets/icon.ico" ^
-    --add-data="src;src" ^
-    --add-data="assets;assets" ^
-    --hidden-import="whisper" ^
-    --hidden-import="torch" ^
-    --hidden-import="transformers" ^
-    --hidden-import="sentencepiece" ^
-    --hidden-import="sacremoses" ^
-    --hidden-import="langdetect" ^
-    --hidden-import="pysubs2" ^
-    --hidden-import="faster_whisper" ^
-    --hidden-import="moviepy" ^
-    --hidden-import="pydub" ^
-    --collect-all="transformers" ^
-    --collect-all="torch" ^
-    --collect-all="whisper" ^
-    --collect-all="faster_whisper" ^
-    run.py
-```
+Models are cached in `%USERPROFILE%\.cache\huggingface`, so each one downloads only once.
 
-## Important Notes for Translation Support
+## Size and timing (measured)
 
-### Including Translation Models
+Measured on the development machine (Windows 10, PyInstaller 6.11.1, Python 3.13, `torch 2.7.1+cu118`):
 
-The Helsinki-NLP models are downloaded on first use. To include them in the executable:
+| | Result |
+|---|---|
+| Build time (`--clean`) | 239 s and 280 s (two builds) |
+| `dist\VideoTranscriber` folder | 4.9 GB, 4,932 files (PyTorch with CUDA libraries is 4.3 GB of that) |
+| Zipped with Windows `tar -a` | 2.94 GB, 134 s to compress |
 
-1. **Pre-download Models** (Optional):
-   ```python
-   from transformers import pipeline
-   # Pre-download commonly used models
-   models = [
-       'Helsinki-NLP/opus-mt-es-en',
-       'Helsinki-NLP/opus-mt-en-es',
-       'Helsinki-NLP/opus-mt-fr-en',
-       'Helsinki-NLP/opus-mt-de-en'
-   ]
-   for model in models:
-       pipeline("translation", model=model)
-   ```
+Most of the size is the CUDA build of PyTorch. Building from an environment with the CPU-only PyTorch (what `pip install -r requirements.txt` installs) gives a much smaller folder, but that build always runs on the CPU, because the app uses `torch.cuda.is_available()` to decide whether to use the GPU.
 
-2. **Model Cache Location**:
-   - Models are cached in `~/.cache/huggingface/`
-   - First-time users will need internet to download models
-   - Each model is 200-500MB
+## Publishing a release
 
-### FFmpeg Requirements
+GitHub limits each release file to 2 GB, so the 2.94 GB zip of the GPU build cannot be attached as one file. Options:
 
-The application needs FFmpeg for video processing:
+1. Attach a CPU-only build, and point GPU users to running from source.
+2. Split the GPU build into parts under 2 GB (for example a 7-Zip multi-volume archive) and attach every part, with extraction steps in the release note.
+3. Host the large archive elsewhere and link to it from the release.
 
-1. **Option 1**: Bundle FFmpeg (Increases size by ~100MB)
-   - Download FFmpeg binaries
-   - Place in `ffmpeg/` folder
-   - Add to spec file: `--add-binary="ffmpeg/*;ffmpeg"`
+Whichever you choose, the release note should say:
 
-2. **Option 2**: System FFmpeg
-   - Users must have FFmpeg installed
-   - Smaller executable size
+- Windows 10 or later, 64-bit
+- FFmpeg must be installed and on `PATH`
+- The first transcription downloads the selected Whisper model (up to 2.9 GB for `large`), so the first run needs an internet connection and takes longer
+- GPU acceleration needs an NVIDIA GPU (GPU build only)
 
-## Build Output
+## Checking a build
 
-After building, you'll find:
-- **Single File Build**: `dist/VideoTranscriber.exe` (or `run.exe`)
-- **Full Build**: `dist/VideoTranscriber-Full/VideoTranscriber-Full.exe`
-
-## Testing the Executable
-
-1. **Test Basic Functionality**:
-   - Run the exe: `dist\VideoTranscriber.exe`
-   - Try transcribing a video
-   - Test subtitle generation
-   - Test translation features
-
-2. **Check for Missing Dependencies**:
-   - Run from a clean environment
-   - Check console for import errors
-   - Add any missing modules to hidden imports
+1. Run `dist\VideoTranscriber\VideoTranscriber.exe` and confirm the window opens.
+2. Transcribe a short video you own, with and without **Export subtitles**.
+3. Check `dist\VideoTranscriber\_internal\app_output.log` (the built app writes its log inside `_internal`) for errors, and for `Enhanced model loaded successfully on cuda` (GPU) or `on cpu`.
 
 ## Troubleshooting
 
-### Common Issues:
-
-1. **"No module named 'transformers'"**
-   - Add `--collect-all="transformers"` to build command
-   
-2. **"Failed to execute script"**
-   - Run without `--windowed` flag to see console errors
-   - Check for missing data files
-
-3. **Translation Models Not Found**
-   - Ensure internet connection on first run
-   - Or pre-bundle models in the build
-
-4. **FFmpeg Not Found**
-   - Bundle FFmpeg binaries
-   - Or ensure users install FFmpeg separately
-
-## Optimizing Executable Size
-
-The full build can be large (500MB-1GB). To reduce size:
-
-1. **Exclude Unused Torch Components**:
-   ```
-   --exclude-module="torch.distributions"
-   ```
-
-2. **Use UPX Compression**:
-   ```bash
-   pip install pyinstaller[upx]
-   pyinstaller --upx-dir=path/to/upx ...
-   ```
-
-3. **Selective Model Inclusion**:
-   - Only include specific Whisper model sizes
-   - Limit translation language pairs
-
-## Distribution
-
-### Creating an Installer (Optional)
-
-Use NSIS or Inno Setup to create a professional installer:
-
-1. **Inno Setup Script** (`installer.iss`):
-   ```iss
-   [Setup]
-   AppName=Video Transcriber
-   AppVersion=2.0
-   DefaultDirName={pf}\VideoTranscriber
-   DefaultGroupName=Video Transcriber
-   OutputBaseFilename=VideoTranscriber-Setup
-   
-   [Files]
-   Source: "dist\VideoTranscriber.exe"; DestDir: "{app}"
-   Source: "README.md"; DestDir: "{app}"; Flags: isreadme
-   
-   [Icons]
-   Name: "{group}\Video Transcriber"; Filename: "{app}\VideoTranscriber.exe"
-   Name: "{commondesktop}\Video Transcriber"; Filename: "{app}\VideoTranscriber.exe"
-   ```
-
-2. Compile with Inno Setup Compiler
-
-## Final Checklist
-
-- [ ] All dependencies in requirements.txt
-- [ ] Icon file exists (if specified)
-- [ ] Test on clean Windows system
-- [ ] Translation features working
-- [ ] Subtitle generation working
-- [ ] FFmpeg accessible
-- [ ] No console window in final build
-- [ ] Reasonable file size (<1GB)
-- [ ] Signed executable (optional, prevents Windows warnings)
-
-## Quick Start Command
-
-For most users, this command will work:
-
-```bash
-pyinstaller VideoTranscriber-Full.spec
-```
-
-The executable will be in `dist/VideoTranscriber-Full/`
+- **The window does not open:** set `console=True` in the `EXE(...)` section of the spec, rebuild, and run the `.exe` from a terminal to see the error.
+- **`No module named ...`:** add the module to `hiddenimports` in the spec, or add its package to the `collect_all` loop.
+- **FFmpeg errors:** install FFmpeg and add its `bin` folder to `PATH`, then restart the app.

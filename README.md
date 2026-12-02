@@ -1,259 +1,200 @@
-# Video Transcriber App
+# Video Transcriber
 
-A powerful desktop application that converts video files into accurate text transcripts using the Whisper AI model (via faster-whisper). Features a modern GUI built with PyQt6, batch processing, subtitle export with word-level timing, optional subtitle translation, and advanced text post-processing with filler word removal.
+A Windows desktop app that turns your videos into clean, readable transcripts on your own computer: batch processing, GPU support, nothing uploaded.
 
-![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
-![PyQt6](https://img.shields.io/badge/PyQt6-6.7.0+-green.svg)
-![Whisper](https://img.shields.io/badge/Whisper-Latest-orange.svg)
-![License](https://img.shields.io/badge/License-MIT-purple.svg)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)
+![Platform: Windows](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)
 
-## ✨ Features
+<!-- TODO screenshot: hero.png - main window, 3-4 demo files queued, one "In Progress" with the progress bar and ETA visible.
+<img src="docs/images/hero.png" alt="Video Transcriber main window with four videos queued and one being transcribed, showing the progress bar and estimated time remaining" width="100%">
+-->
 
-- **🎥 Multi-Format Support**: Process MP4, AVI, MKV, MOV, WEBM, and MP3 files
-- **🚀 GPU Acceleration**: Automatic CUDA detection for 10-20x faster processing
-- **📦 Batch Processing**: Queue multiple files for automated transcription
-- **🌍 Language Selection**: 46 selectable languages plus robust auto-detect
-- **📝 Subtitle Export**: Generate SRT, VTT, and ASS subtitles with word-level timestamps
-- **🔄 Subtitle Translation**: Optional translation via Helsinki-NLP models
-- **🧹 Advanced Text Processing**: 
-  - Automatic filler word removal ("um", "uh", "like", "you know")
-  - Smart punctuation and capitalization
-  - Paragraph formatting for readability
-- **🎧 Audio Quality Pass**: Quiet audio automatically detected and normalized before transcription
-- **📊 Real-time Progress**: Track processing with time estimates and progress bars
-- **⏸️ Pause/Resume**: Control processing without losing progress
-- **🎨 Modern UI**: Clean, intuitive interface with drag-and-drop support
+## What it does
 
-## 📥 Installation
+Turning recorded video into text by hand is slow, and online transcription services mean uploading your recordings to someone else's servers. Video Transcriber runs OpenAI's Whisper speech recognition model locally: you queue up a batch of videos, press start, and get a tidy `.txt` transcript for each one, plus optional subtitle files. Your recordings never leave your computer.
 
-### Option 1: Download Pre-built Executable (Windows)
+**Download:** a ready-to-run Windows build will be published on the [Releases page](https://github.com/dusancv22/Video-Transcriber-App/releases). Until then, [run it from source](#getting-started).
 
-1. Download the latest `VideoTranscriber.exe` from the [Releases](https://github.com/yourusername/video-transcriber/releases) page
-2. Download Whisper model files (see [Model Setup](#model-setup) below)
-3. Run `VideoTranscriber.exe`
+## Features
 
-### Option 2: Run from Source
+- **Transcribe a whole batch in one go.** Add individual files or a folder (subfolders included), then let the queue run. A file that fails is marked and the rest keep going. Accepts MP4, AVI, MKV, MOV, WEBM and MP3.
+- **Your files stay private.** Everything runs on your machine. The internet is only used to download speech and translation models the first time you need them; after that the app works offline.
+- **Choose speed or accuracy.** Pick a Whisper model size from `tiny` to `large` (large-v3). The app uses an NVIDIA GPU automatically when CUDA is available, which is much faster than running on the CPU.
+- **Transcripts that read like text, not a recording.** For English, filler words ("um", "uh", "you know") are removed, punctuation and capitalization are fixed, and the text is split into paragraphs. Other languages get basic formatting.
+- **45 languages plus auto-detect.** Pick the spoken language or let the app detect it.
+- **Subtitles when you need them.** Optionally export SRT, VTT and ASS subtitle files timed from word-level timestamps, with an adjustable line length.
+- **Translated subtitles.** Optionally translate subtitles between English and Spanish, French, German, Italian, Portuguese, Russian, Chinese or Japanese, using Helsinki-NLP models that also run locally.
+- **Stay in control of long jobs.** A progress bar and estimated time remaining for the batch, with pause and resume.
 
-#### Prerequisites
-- Python 3.11 or higher
-- NVIDIA GPU (optional, for faster processing)
-- CUDA 11.8 or 12.1 (if using GPU)
+## Screenshots
 
-#### Step 1: Clone the Repository
-```bash
-git clone https://github.com/yourusername/video-transcriber.git
-cd video-transcriber
+<!-- TODO screenshot: settings.png - same window, "Export Subtitles" ticked so the format checkboxes and "Translate" row are visible, model dropdown open.
+<img src="docs/images/settings.png" alt="Model size dropdown open, with subtitle formats and translation options shown" width="100%">
+*Pick a model size and language, and optionally export subtitles and translate them.*
+-->
+
+<!-- TODO demo: demo.gif (15 s) - click "Add Files", pick 2-3 demo videos, "Start Processing", progress runs, open the finished transcript.
+<img src="docs/images/demo.gif" alt="Adding videos, starting the batch, and opening the finished transcript" width="100%">
+*From adding videos to a finished transcript.*
+-->
+
+## How it works
+
+The window runs on the main thread. When you press **Start Processing**, a background worker takes files from the queue one at a time and reports progress back through Qt signals, so the interface stays responsive. Each file goes through this pipeline:
+
+```mermaid
+flowchart LR
+    A["Video or audio file"] --> B["FFmpeg: extract 16 kHz mono audio"]
+    B --> C{"Quieter than -24 LUFS?"}
+    C -- yes --> D["Normalize loudness"]
+    C -- no --> E{"Longer than 25 min?"}
+    D --> E
+    E -- yes --> F["Split into chunks with 2.5 s overlap"]
+    E -- no --> G["faster-whisper on GPU or CPU"]
+    F --> G
+    G --> H["Merge chunks, remove repeated text"]
+    H --> I["Text clean-up"]
+    I --> J["name_transcript.txt"]
+    G -. optional .-> K["Subtitles from word timestamps"]
+    K --> L[".srt / .vtt / .ass"]
+    L -. optional .-> M["Translate with Helsinki-NLP"]
 ```
 
-#### Step 2: Create Virtual Environment
-```bash
+- Long recordings are split into 25-minute chunks that overlap slightly, so no words are lost at the cut. The overlap is removed again when the chunks are merged.
+- Subtitle cues that look like Whisper hallucinations (walls of repeated words) are dropped.
+- Output files are UTF-8 with a byte-order mark, so non-English text opens correctly in Windows apps.
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| Desktop UI | Python, PyQt6 |
+| Speech recognition | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (Whisper on CTranslate2), default model large-v3 |
+| Audio | FFmpeg (via ffmpeg-python), pydub |
+| GPU detection, translation runtime | PyTorch |
+| Subtitles | pysubs2 |
+| Translation | Hugging Face Transformers, Helsinki-NLP MarianMT models |
+| Tests and packaging | pytest, PyInstaller |
+
+Built with AI-assisted development (Claude). Architecture, review and testing by Dusan.
+
+## Getting started
+
+### Prerequisites
+
+- Windows 10 or 11 (developed and tested on Windows 10)
+- Python 3.12 or newer (tested with 3.12 and 3.13)
+- [FFmpeg](https://ffmpeg.org/download.html) on your `PATH`: `ffmpeg -version` should work in a new terminal
+- Optional, for GPU acceleration: an NVIDIA GPU with a CUDA build of PyTorch (see below)
+- Disk space for models: from about 76 MB (`tiny`) to 2.9 GB (`large`), measured from the local model cache
+
+### Install and run
+
+In Command Prompt:
+
+```bat
+git clone https://github.com/dusancv22/Video-Transcriber-App.git
+cd Video-Transcriber-App
 python -m venv venv
-
-# Windows
 venv\Scripts\activate
-
-# macOS/Linux
-source venv/bin/activate
-```
-
-#### Step 3: Install Dependencies
-```bash
 pip install -r requirements.txt
-```
-
-#### Step 4: Install PyTorch with CUDA (for GPU support)
-```bash
-# For CUDA 11.8
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
-
-# For CUDA 12.1
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
-
-# For CPU only
-pip install torch torchvision torchaudio
-```
-
-#### Step 5: Run the Application
-```bash
 python run.py
 ```
 
-## 🎯 Model Setup
+After the first install you can start the app by double-clicking `VideoTranscriber.bat` (shows a console window) or `VideoTranscriber.vbs` (no console window). Both use the `venv` folder.
 
-### Understanding Whisper Models
+The first transcription downloads the selected Whisper model from Hugging Face, so it takes longer. Models are cached in `%USERPROFILE%\.cache\huggingface` and reused after that.
 
-The app uses Whisper models via [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (CTranslate2 format). Each model size offers different trade-offs:
+### GPU acceleration (optional)
 
-| Model | Parameters | Speed | Quality | Download Size |
-|-------|------------|-------|---------|---------------|
-| tiny  | 39M | Very Fast | Basic | ~75 MB |
-| base  | 74M | Fast | Good | ~145 MB |
-| small | 244M | Moderate | Better | ~485 MB |
-| medium | 769M | Slow | Very Good | ~1.5 GB |
-| large-v3 | 1550M | Very Slow | Best | ~3 GB |
+`pip install -r requirements.txt` installs the CPU-only build of PyTorch. To use an NVIDIA GPU, install a CUDA build of PyTorch with the command from the [PyTorch install selector](https://pytorch.org/get-started/locally/) (this project was developed with `torch 2.7.1+cu118`), and make sure the NVIDIA libraries faster-whisper needs are installed; see [faster-whisper's GPU notes](https://github.com/SYSTRAN/faster-whisper#gpu). The app checks for CUDA when it starts a batch and logs `Enhanced model loaded successfully on cuda` in `app_output.log` when the GPU is in use.
 
-### Automatic Model Download
+### Configuration
 
-On first use, the app automatically downloads the selected faster-whisper model from Hugging Face (requires internet connection). Models are cached locally, so subsequent runs work offline.
+There are no environment variables or config files to set up. The choices you make in the window (model size, language, model folder) are saved to `%USERPROFILE%\.video_transcriber\settings.json`. The app writes a log to `app_output.log` in the project folder.
 
-### Custom Model Folder (Offline Use)
+### Using the app
 
-If you have a pre-downloaded faster-whisper (CTranslate2) model, click **"Load Model Folder"** in the app and select the folder containing the model files. Note: legacy OpenAI `.pt` model files are **not** compatible with faster-whisper — if a `.pt` file is selected, the app falls back to downloading the equivalent faster-whisper model.
+1. Click **Add Files** or **Add Directory** to fill the queue.
+2. Click **Select Output**, or tick **Save to source folder** to write each transcript next to its video.
+3. Pick a model size and a language (or leave **Auto-detect**).
+4. Optional: tick **Export Subtitles** to choose SRT, VTT or ASS, and **Translate** to translate them.
+5. Click **Start Processing**. Use **Pause** and **Resume** as needed.
 
-## 🚀 Usage Guide
+Each video produces `<video name>_transcript.txt`, plus `<video name>_subtitle.srt` (or `.vtt` / `.ass`) when subtitles are enabled.
 
-### Basic Workflow
+### Troubleshooting
 
-1. **Start the Application**
-   - Run `VideoTranscriber.exe` or `python run.py`
+- **FFmpeg not found:** install FFmpeg, add its `bin` folder to `PATH`, and open a new terminal.
+- **Slow transcription:** check `app_output.log` for `on cpu`. Use a GPU (see above) or a smaller model such as `small`.
+- **CUDA out of memory:** choose a smaller model or close other programs that use the GPU.
 
-2. **Configure Settings**
-   - Select output directory for transcripts
-   - Choose Whisper model size (larger = better quality, slower)
-   - (Optional) Load custom model folder
+## Building the Windows app
 
-3. **Add Videos**
-   - Click "Add Files" to select videos
-   - Or "Add Directory" to process entire folders
-   - Or drag and drop files directly
+The PyInstaller spec builds a one-folder app (faster to start than a single `.exe`). From the activated virtual environment (PyInstaller is in `requirements.txt`):
 
-4. **Process Videos**
-   - Click "Start Processing"
-   - Monitor progress in real-time
-   - Pause/resume as needed
-
-5. **Get Results**
-   - Transcripts saved as `.txt` files (UTF-8)
-   - Optional subtitles saved alongside as `.srt` / `.vtt` / `.ass` when "Export Subtitles" is enabled
-   - Same filename as video, located in your selected output directory (or next to the source file)
-
-### Advanced Features
-
-#### GPU Acceleration
-The app automatically detects and uses NVIDIA GPUs. Check status in console output:
-- `Model loaded successfully on cuda` = GPU active ✅
-- `Model loaded successfully on cpu` = CPU only ⚠️
-
-#### Batch Processing Tips
-- Queue processes videos in order (FIFO)
-- Each video's transcript is saved immediately upon completion
-- Failed videos don't stop the queue
-- Time estimates improve as more videos are processed
-
-#### Text Processing Options
-The app automatically:
-- Removes filler words while preserving meaning
-- Adds proper punctuation and capitalization
-- Creates readable paragraphs
-- Fixes common transcription errors
-
-## 🔧 Building from Source
-
-### Creating Executable
-
-1. **Install PyInstaller**
-   ```bash
-   pip install pyinstaller
-   ```
-
-2. **Run the Build**
-   ```bash
-   pyinstaller VideoTranscriber-Full.spec --clean
-   ```
-
-3. **Find Executable**
-   - Located in `dist/`
-   - Ready for distribution
-
-### Customizing Build
-Edit `VideoTranscriber-Full.spec` to:
-- Add custom icon
-- Include additional files
-- Modify build options
-
-## 🐛 Troubleshooting
-
-### Common Issues
-
-**"No model found" error**
-- Ensure an internet connection is available for the first-run model download
-- For offline use, point "Load Model Folder" at a folder containing a faster-whisper (CTranslate2) model
-
-**Slow processing on CPU**
-- Install CUDA-enabled PyTorch (see installation)
-- Use smaller model (base or small)
-- Check GPU is detected in console output
-
-**"CUDA out of memory" error**
-- Use smaller model
-- Close other GPU applications
-- Process shorter videos
-
-**Transcription has repeated text**
-- App includes automatic repetition removal
-- Update to latest version
-- Report persistent issues
-
-### Performance Tips
-
-1. **For Speed**: Use GPU + smaller models (base/small)
-2. **For Quality**: Use large model with GPU
-3. **For Long Videos**: Videos auto-split into segments
-4. **For Batch Processing**: Queue overnight with large model
-
-## 📁 Project Structure
-
-```
-video-transcriber/
-├── src/
-│   ├── ui/                     # GUI components (PyQt6)
-│   ├── transcription/          # faster-whisper integration & pipeline
-│   ├── audio_processing/       # FFmpeg conversion, audio optimization, VAD
-│   ├── subtitles/              # SRT/VTT/ASS subtitle generation
-│   ├── translation/            # Subtitle translation (Helsinki-NLP)
-│   ├── post_processing/        # Text enhancement & export
-│   ├── input_handling/         # File validation & queue management
-│   ├── utils/                  # Logging & error handling
-│   └── config/                 # Settings management
-├── run.py                      # Application entry point
-├── requirements.txt            # Python dependencies
-└── VideoTranscriber-Full.spec  # PyInstaller configuration
+```bat
+pyinstaller VideoTranscriber-Full.spec --clean --noconfirm
 ```
 
-## 🤝 Contributing
+- **Output:** `dist\VideoTranscriber\VideoTranscriber.exe`, together with its `_internal` folder. Ship the whole `dist\VideoTranscriber` folder, zipped.
+- **Size:** 4.9 GB unzipped and 2.94 GB zipped when built with the CUDA version of PyTorch (measured on the development machine). That is over GitHub's 2 GB limit per release file; the build guide lists the options.
+- **Not bundled:** FFmpeg must be on the user's `PATH`, and Whisper and translation models download on first use.
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+More detail in [`docs/build/BUILD_EXECUTABLE.md`](docs/build/BUILD_EXECUTABLE.md).
 
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+## Tests
 
-## 📄 License
+```bat
+pip install -r requirements-dev.txt
+python -m pytest tests/
+```
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+The suite (59 tests) covers audio conversion and overlap splitting (using a short MP3 fixture and FFmpeg), file validation, transcript clean-up, repetition and hallucination filters, merging of overlapping chunks, and subtitle translation with a stubbed model.
 
-## 🙏 Acknowledgments
+Two tests (`test_pipeline.py`, `test_queue.py`) load the real large-v3 model, which downloads about 2.9 GB the first time. They only run a full transcription if you place a sample video at `tests/test_transcription/test_files/test video - Copy.mp4`; otherwise they only check that the pipeline starts.
 
-- [OpenAI Whisper](https://github.com/openai/whisper) for the amazing transcription model
-- [faster-whisper](https://github.com/SYSTRAN/faster-whisper) for the optimized inference engine
-- [PyQt6](https://www.riverbankcomputing.com/software/pyqt/) for the GUI framework
-- [FFmpeg](https://ffmpeg.org/) for audio extraction
-- [PyTorch](https://pytorch.org/) for ML framework
+## Project structure
 
-## 💬 Support
+```
+src/
+  ui/                 PyQt6 window, background worker, theme
+  transcription/      pipeline and faster-whisper model manager
+  audio_processing/   FFmpeg conversion, loudness pass, splitting, voice activity detection
+  post_processing/    transcript clean-up and chunk merging
+  subtitles/          SRT/VTT/ASS generation
+  translation/        subtitle translation (Helsinki-NLP)
+  input_handling/     file validation and the processing queue
+  config/             saved user settings
+tests/                pytest suite, mirrors src/
+docs/                 architecture notes, build guide, project history
+assets/               app icon
+run.py                entry point
+VideoTranscriber-Full.spec   PyInstaller build
+```
 
-- **Issues**: [GitHub Issues](https://github.com/yourusername/video-transcriber/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/video-transcriber/discussions)
+## Status and roadmap
 
-## 🚀 Roadmap
+**Works today:** everything listed under Features, tested on Windows 10 with an NVIDIA GPU.
 
-- [x] Multiple language support (46 languages + auto-detect)
-- [x] Export to SRT/VTT/ASS subtitles
-- [x] Subtitle translation
-- [ ] Support for more video formats
-- [ ] Real-time transcription preview
-- [ ] Speaker diarization
-- [ ] Cloud processing option
-- [ ] Integration with video editing software
+**Known limitations:**
+
+- Text clean-up (filler words, punctuation, paragraphs) only runs on English transcripts.
+- Translation only works between English and the eight languages listed above.
+- The **Load Model Folder** button only recognizes OpenAI `.pt` model files, which faster-whisper cannot use, so the app downloads the matching faster-whisper model instead. Loading a pre-downloaded faster-whisper model from a folder is not supported yet.
+
+**Planned:**
+
+- Drag-and-drop files onto the window
+- Loading a local faster-whisper model folder, for fully offline installs
+- A published Windows release
+- Speaker labels (who said what)
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).
+
+---
+
+Built by Dusan Cvetković. I build websites and small apps for businesses. [Hire me on Upwork](https://www.upwork.com/freelancers/~0179899f9004c4dd00).

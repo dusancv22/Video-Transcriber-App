@@ -67,7 +67,7 @@ This is a PyQt6-based video transcription application using a 4-layer modular ar
 ### System Architecture Layers
 
 1. **Presentation Layer (UI)** - `src/ui/`
-   - `main_window.py`: Main PyQt6 interface with drag-drop and real-time progress
+   - `main_window.py`: Main PyQt6 interface with real-time progress (files are added via Add Files / Add Directory; no drag-and-drop yet)
    - `worker.py`: Background thread for non-blocking transcription
    - `styles/modern_theme.py`: CSS-like PyQt stylesheets for modern flat design
 
@@ -96,7 +96,7 @@ This is a PyQt6-based video transcription application using a 4-layer modular ar
 ### Core Pipeline Flow
 1. **File Input & Validation** → Validates formats → Populates queue
 2. **Audio Conversion** → Extracts 16kHz mono WAV → Quality pass (boosts quiet audio) → Splits if >25 min
-3. **AI Transcription** → faster-whisper → Language: user-selected (46 languages) or robust auto-detect
+3. **AI Transcription** → faster-whisper → Language: user-selected (45 languages) or robust auto-detect
 4. **Post-Processing** → Removes duplicates → Formats text
 5. **Output Generation** → Saves transcript (+ optional SRT/VTT/ASS subtitles, optional translation) → Cleans temporary files
 
@@ -135,7 +135,7 @@ Tests organized under `tests/` mirroring `src/` structure. Uses pytest with fixt
 ### File Processing Rules
 - **Supported Formats**: MP4, AVI, MKV, MOV, WEBM, MP3
 - **Duration Limits**: Audio >25 minutes automatically split into overlapping segments
-- **Language Processing**: 46 selectable languages + auto-detect (detects on the longest speech region)
+- **Language Processing**: 45 selectable languages + auto-detect (detects on the longest speech region)
 - **Queue Management**: Duplicate files automatically rejected (FIFO processing)
 
 ### Quality Assurance Rules
