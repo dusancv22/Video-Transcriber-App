@@ -48,18 +48,43 @@ Most of the size is the CUDA build of PyTorch. Building from an environment with
 
 ## Publishing a release
 
-GitHub limits each release file to 2 GB, so the 2.94 GB zip of the GPU build cannot be attached as one file. Options:
+GitHub limits each release file to 2 GiB, and the GPU build zips to 2.94 GB. Releases therefore ship the GPU build as a **7-Zip multi-volume archive** with parts under 2 GiB, plus a checksum file.
 
-1. Attach a CPU-only build, and point GPU users to running from source.
-2. Split the GPU build into parts under 2 GB (for example a 7-Zip multi-volume archive) and attach every part, with extraction steps in the release note.
-3. Host the large archive elsewhere and link to it from the release.
+### Make the archive
 
-Whichever you choose, the release note should say:
+From the project folder, after building (7-Zip must be installed):
 
-- Windows 10 or later, 64-bit
-- FFmpeg must be installed and on `PATH`
-- The first transcription downloads the selected Whisper model (up to 2.9 GB for `large`), so the first run needs an internet connection and takes longer
-- GPU acceleration needs an NVIDIA GPU (GPU build only)
+```bat
+mkdir dist\release-v1.0.0
+7z a -t7z -mx=1 -mmt=on -v1900m dist\release-v1.0.0\VideoTranscriber-v1.0.0-win64.7z dist\VideoTranscriber
+7z t dist\release-v1.0.0\VideoTranscriber-v1.0.0-win64.7z.001
+```
+
+Then write the checksums (Git Bash):
+
+```bash
+cd dist/release-v1.0.0 && sha256sum VideoTranscriber-v1.0.0-win64.7z.0* > SHA256SUMS.txt
+```
+
+`-v1900m` makes 1900 MiB parts, safely under the limit, and `-mx=1` (fast compression) keeps packing quick. For the v1.0.0 build this produced two parts, `.001` at 1,992,294,400 bytes and `.002` at 369,319,283 bytes (2.36 GB in total), in 21 seconds on the development machine; `7z t` reported "Everything is Ok" for all 4,936 entries. `dist/` is gitignored, so the parts never end up in the repository.
+
+### Attach to the GitHub release
+
+Create the release with tag `v1.0.0` and attach every `VideoTranscriber-v1.0.0-win64.7z.0NN` part and `SHA256SUMS.txt`.
+
+### Release note for v1.0.0
+
+> First public release of Video Transcriber, a Windows desktop app that turns videos into clean text transcripts with Whisper, entirely on your own PC.
+>
+> **Requirements:** Windows 10 or later (64-bit) and [FFmpeg](https://ffmpeg.org/download.html) on your `PATH`. An NVIDIA GPU is optional and much faster. The first transcription downloads the selected Whisper model (up to 2.9 GB for `large`), so it needs an internet connection and takes longer; after that the models are cached and the app works offline.
+>
+> **Install**
+>
+> 1. Download **all** `VideoTranscriber-v1.0.0-win64.7z.0NN` files below into the same folder. Every part is needed.
+> 2. Optional: check the downloads against `SHA256SUMS.txt`. In PowerShell, in that folder: `Get-FileHash VideoTranscriber-v1.0.0-win64.7z.* -Algorithm SHA256`
+> 3. Install [7-Zip](https://www.7-zip.org/) if you don't have it.
+> 4. Right-click `VideoTranscriber-v1.0.0-win64.7z.001` and choose **7-Zip > Extract Here** (or open it in 7-Zip and click **Extract**). 7-Zip reads the other parts automatically.
+> 5. Open the extracted `VideoTranscriber` folder and run `VideoTranscriber.exe`. Keep the `_internal` folder next to it.
 
 ## Checking a build
 
