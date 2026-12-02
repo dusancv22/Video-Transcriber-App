@@ -391,7 +391,7 @@ __pycache__/
 *.webm
 
 # PyInstaller build outputs
-build/
+/build/
 dist/
 
 # Release archives

@@ -21,7 +21,7 @@ setup(
         'config': ['*.json'],
     },
     python_requires='>=3.8',
-    author="Your Name",
+    author="Dusan Cvetković",
     description="A video transcription application using Whisper AI",
     long_description=open('README.md').read(),
     long_description_content_type="text/markdown",
