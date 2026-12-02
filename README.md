@@ -6,8 +6,8 @@ A Windows desktop app that turns your videos into clean, readable transcripts on
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)
 ![Platform: Windows](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)
 
-<!-- TODO screenshot: hero.png - main window, 3-4 demo files queued, one "In Progress" with the progress bar and ETA visible.
-<img src="docs/images/hero.png" alt="Video Transcriber main window with four videos queued and one being transcribed, showing the progress bar and estimated time remaining" width="100%">
+<!-- TODO screenshot: hero.png - main window, 4 demo files queued, the first "Done" and the second "In progress" with its inline progress bar, ETA visible below the queue.
+<img src="docs/images/hero.png" alt="Video Transcriber main window with four videos queued and one being transcribed, showing its progress and the estimated time remaining" width="100%">
 -->
 
 ## What it does
@@ -25,23 +25,23 @@ Turning recorded video into text by hand is slow, and online transcription servi
 - **45 languages plus auto-detect.** Pick the spoken language or let the app detect it.
 - **Subtitles when you need them.** Optionally export SRT, VTT and ASS subtitle files timed from word-level timestamps, with an adjustable line length.
 - **Translated subtitles.** Optionally translate subtitles between English and Spanish, French, German, Italian, Portuguese, Russian, Chinese or Japanese, using Helsinki-NLP models that also run locally.
-- **Stay in control of long jobs.** A progress bar and estimated time remaining for the batch, with pause and resume.
+- **Stay in control of long jobs.** Each file shows its own progress, the batch shows an estimated time remaining, and you can pause and resume.
 
 ## Screenshots
 
-<!-- TODO screenshot: settings.png - same window, "Export Subtitles" ticked so the format checkboxes and "Translate" row are visible, model dropdown open.
+<!-- TODO screenshot: settings.png - same window, "Export subtitles" and "Translate" ticked so the format and translation rows are visible, model dropdown open.
 <img src="docs/images/settings.png" alt="Model size dropdown open, with subtitle formats and translation options shown" width="100%">
 *Pick a model size and language, and optionally export subtitles and translate them.*
 -->
 
-<!-- TODO demo: demo.gif (15 s) - click "Add Files", pick 2-3 demo videos, "Start Processing", progress runs, open the finished transcript.
+<!-- TODO demo: demo.gif (15 s) - click "Add files", pick 2-3 demo videos, "Start processing", progress runs, open the finished transcript.
 <img src="docs/images/demo.gif" alt="Adding videos, starting the batch, and opening the finished transcript" width="100%">
 *From adding videos to a finished transcript.*
 -->
 
 ## How it works
 
-The window runs on the main thread. When you press **Start Processing**, a background worker takes files from the queue one at a time and reports progress back through Qt signals, so the interface stays responsive. Each file goes through this pipeline:
+The window runs on the main thread. When you press **Start processing**, a background worker takes files from the queue one at a time and reports progress back through Qt signals, so the interface stays responsive. Each file goes through this pipeline:
 
 ```mermaid
 flowchart LR
@@ -116,11 +116,11 @@ There are no environment variables or config files to set up. The choices you ma
 
 ### Using the app
 
-1. Click **Add Files** or **Add Directory** to fill the queue.
-2. Click **Select Output**, or tick **Save to source folder** to write each transcript next to its video.
+1. Click **Add files** or **Add folder** to fill the queue.
+2. Click **Choose folder** next to Output, or tick **Save next to each source file**.
 3. Pick a model size and a language (or leave **Auto-detect**).
-4. Optional: tick **Export Subtitles** to choose SRT, VTT or ASS, and **Translate** to translate them.
-5. Click **Start Processing**. Use **Pause** and **Resume** as needed.
+4. Optional: tick **Export subtitles** to choose SRT, VTT or ASS, and **Translate** to translate them.
+5. Click **Start processing**. Use **Pause** and **Resume** as needed.
 
 Each video produces `<video name>_transcript.txt`, plus `<video name>_subtitle.srt` (or `.vtt` / `.ass`) when subtitles are enabled.
 
@@ -182,7 +182,7 @@ VideoTranscriber-Full.spec   PyInstaller build
 
 - Text clean-up (filler words, punctuation, paragraphs) only runs on English transcripts.
 - Translation only works between English and the eight languages listed above.
-- The **Load Model Folder** button only recognizes OpenAI `.pt` model files, which faster-whisper cannot use, so the app downloads the matching faster-whisper model instead. Loading a pre-downloaded faster-whisper model from a folder is not supported yet.
+- The **Load model folder** button only recognizes OpenAI `.pt` model files, which faster-whisper cannot use, so the app downloads the matching faster-whisper model instead. Loading a pre-downloaded faster-whisper model from a folder is not supported yet.
 
 **Planned:**
 

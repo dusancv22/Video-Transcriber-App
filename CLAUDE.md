@@ -67,9 +67,10 @@ This is a PyQt6-based video transcription application using a 4-layer modular ar
 ### System Architecture Layers
 
 1. **Presentation Layer (UI)** - `src/ui/`
-   - `main_window.py`: Main PyQt6 interface with real-time progress (files are added via Add Files / Add Directory; no drag-and-drop yet)
+   - `main_window.py`: Main PyQt6 window: settings panel, queue, run controls (files are added via Add files / Add folder; no drag-and-drop yet)
+   - `queue_view.py`: Queue list widget and delegate (per-row status and inline progress)
    - `worker.py`: Background thread for non-blocking transcription
-   - `styles/modern_theme.py`: CSS-like PyQt stylesheets for modern flat design
+   - `styles/modern_theme.py`: Palette and the single application stylesheet (widgets set `variant`/`role` properties, no inline styles)
 
 2. **Business Logic Layer** - `src/transcription/`
    - `transcription_pipeline.py`: Orchestrates video→text workflow

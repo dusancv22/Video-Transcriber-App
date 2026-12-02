@@ -4,9 +4,9 @@ This replaces the card-based design with a clean, efficient layout
 """
 
 from PyQt6.QtWidgets import (
-    QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
+    QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QFrame,
     QPushButton, QLabel, QFileDialog, QProgressBar,
-    QListWidget, QListWidgetItem, QMessageBox, QComboBox,
+    QListWidgetItem, QMessageBox, QComboBox,
     QCheckBox, QSpinBox, QSizePolicy
 )
 from PyQt6.QtCore import Qt, QTimer
@@ -16,6 +16,9 @@ from src.transcription.transcription_pipeline import TranscriptionPipeline
 from src.input_handling.queue_manager import QueueManager, FileStatus
 from src.ui.worker import TranscriptionWorker
 from src.ui.styles.modern_theme import ModernTheme
+from src.ui.queue_view import (
+    QueueListWidget, set_item_status, QUEUED, IN_PROGRESS, COMPLETED, FAILED,
+)
 from src.config.settings import Settings
 import logging
 import time
@@ -27,7 +30,8 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Video Transcriber")
-        self.setMinimumSize(840, 560)
+        self.setMinimumSize(880, 640)
+        self.resize(980, 760)
 
         # Supported input formats (video + audio). Keep in sync with FileHandler.
         self.supported_media_suffixes = {'.mp4', '.avi', '.mkv', '.mov', '.webm', '.mp3'}
@@ -65,148 +69,80 @@ class MainWindow(QMainWindow):
         logger.info("MainWindow initialized")
         
     def init_ui(self):
-        """Initialize flat, modern UI layout"""
-        # Create central widget
+        """Build the window: settings panel, queue, and run controls.
+
+        Colors, sizes and fonts come from ModernTheme's stylesheet. Widgets only
+        set objectName or the "variant" / "role" / "tone" properties it targets.
+        """
         central_widget = QWidget()
+        central_widget.setObjectName("central")
         self.setCentralWidget(central_widget)
-        
+
         layout = QVBoxLayout(central_widget)
-        layout.setContentsMargins(14, 12, 14, 8)
-        layout.setSpacing(10)
-        
+        layout.setContentsMargins(20, 18, 20, 12)
+        layout.setSpacing(12)
+
         print("Initializing Video Transcriber interface...")
-        
-        # Toolbar - flat button layout
-        toolbar = QHBoxLayout()
-        toolbar.setSpacing(8)
-        toolbar.setContentsMargins(0, 0, 0, 0)
-        toolbar.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        
-        # Clean buttons without icons
-        self.add_files_btn = QPushButton("Add Files")
-        self.add_files_btn.clicked.connect(self.add_files)
-        self.add_files_btn.setFixedSize(92, 36)
-        toolbar.addWidget(self.add_files_btn)
-        
-        self.add_dir_btn = QPushButton("Add Directory") 
-        self.add_dir_btn.clicked.connect(self.add_directory)
-        self.add_dir_btn.setFixedSize(112, 36)
-        toolbar.addWidget(self.add_dir_btn)
-        
-        self.output_dir_btn = QPushButton("Select Output")
+
+        # ---- Settings panel: one labelled row per setting -------------------
+        settings_panel = QFrame()
+        settings_panel.setObjectName("settingsPanel")
+        grid = QGridLayout(settings_panel)
+        grid.setContentsMargins(18, 12, 18, 12)
+        grid.setHorizontalSpacing(18)
+        grid.setVerticalSpacing(8)
+        grid.setColumnStretch(1, 1)
+
+        # Output
+        self.output_dir_btn = QPushButton("Choose folder")
+        self.output_dir_btn.setToolTip("Choose the folder where transcripts are saved")
         self.output_dir_btn.clicked.connect(self.select_output_dir)
-        self.output_dir_btn.setProperty("class", "secondary")
-        self.output_dir_btn.setFixedSize(116, 36)
-        toolbar.addWidget(self.output_dir_btn)
 
-        self.save_to_source_checkbox = QCheckBox("Save to source folder")
+        self.output_dir_label = QLabel("No folder selected")
+        self.output_dir_label.setProperty("role", "path")
+        self.output_dir_label.setProperty("empty", True)
+        # Ignored width: a long path is clipped instead of widening the window
+        self.output_dir_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
+        self.save_to_source_checkbox = QCheckBox("Save next to each source file")
         self.save_to_source_checkbox.setToolTip(
-            "Save each transcript next to its source file instead of a single output directory"
+            "Save each transcript next to its source file instead of a single output folder"
         )
-        self.save_to_source_checkbox.setStyleSheet(f"""
-            QCheckBox {{
-                color: {ModernTheme.COLORS['text_primary']};
-                font-size: 12px;
-                padding: 4px;
-            }}
-            QCheckBox::indicator {{
-                width: 16px;
-                height: 16px;
-                border: 2px solid {ModernTheme.COLORS['outline']};
-                border-radius: 3px;
-                background-color: {ModernTheme.COLORS['surface']};
-            }}
-            QCheckBox::indicator:checked {{
-                background-color: {ModernTheme.COLORS['primary']};
-                border-color: {ModernTheme.COLORS['primary']};
-            }}
-        """)
         self.save_to_source_checkbox.stateChanged.connect(self.on_save_to_source_changed)
-        self.save_to_source_checkbox.setFixedHeight(36)
-        toolbar.addWidget(self.save_to_source_checkbox)
 
-        self.clear_btn = QPushButton("Clear Queue")
-        self.clear_btn.clicked.connect(self.clear_queue) 
-        self.clear_btn.setProperty("class", "danger")
-        self.clear_btn.setFixedSize(110, 36)
-        toolbar.addWidget(self.clear_btn)
-        
-        toolbar.addStretch()
-        layout.addLayout(toolbar)
-        
-        # Status line
-        self.output_dir_label = QLabel("Output Directory: Not Selected")
-        self.output_dir_label.setStyleSheet(f"""
-            color: {ModernTheme.COLORS['text_secondary']};
-            font-size: 12px;
-            padding: 5px 9px;
-            border: 1px solid {ModernTheme.COLORS['outline']};
-            border-radius: {ModernTheme.RADIUS['md']};
-            background-color: {ModernTheme.COLORS['surface_variant']};
-            min-height: 22px;
-        """)
-        layout.addWidget(self.output_dir_label)
-        
-        # Model selection section
-        model_section = QHBoxLayout()
-        model_section.setSpacing(8)
-        model_section.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        
-        # Model status label
-        self.model_status_label = QLabel("Whisper Model: Default")
-        self.model_status_label.setStyleSheet(f"""
-            color: {ModernTheme.COLORS['text_secondary']};
-            font-size: 12px;
-            padding: 4px 8px;
-            border: 1px solid {ModernTheme.COLORS['outline']};
-            border-radius: {ModernTheme.RADIUS['md']};
-            background-color: {ModernTheme.COLORS['surface_variant']};
-            min-width: 200px;
-        """)
-        self.model_status_label.setFixedHeight(36)
-        model_section.addWidget(self.model_status_label)
-        
-        # Model size dropdown
+        output_row = QHBoxLayout()
+        output_row.setSpacing(12)
+        output_row.addWidget(self.output_dir_btn)
+        output_row.addWidget(self.output_dir_label, 1)
+        output_row.addWidget(self.save_to_source_checkbox)
+        self._add_settings_row(grid, 0, "Output", output_row)
+
+        # Model
         self.model_size_combo = QComboBox()
         self.model_size_combo.addItems(['tiny', 'base', 'small', 'medium', 'large'])
         self.model_size_combo.setCurrentText(self.settings.get('whisper_model_size', 'large'))
         self.model_size_combo.currentTextChanged.connect(self.on_model_size_changed)
-        self.model_size_combo.setStyleSheet(f"""
-            QComboBox {{
-                background-color: {ModernTheme.COLORS['surface']};
-                border: 1px solid {ModernTheme.COLORS['outline']};
-                border-radius: {ModernTheme.RADIUS['md']};
-                padding: 4px 8px;
-                font-size: 12px;
-                min-width: 80px;
-            }}
-            QComboBox::drop-down {{
-                border: none;
-            }}
-            QComboBox::down-arrow {{
-                image: none;
-                border-left: 4px solid transparent;
-                border-right: 4px solid transparent;
-                border-top: 4px solid {ModernTheme.COLORS['text_secondary']};
-            }}
-        """)
-        self.model_size_combo.setFixedSize(116, 36)
-        model_section.addWidget(self.model_size_combo)
-        
-        # Language selection dropdown
-        self.language_label = QLabel("Language:")
-        self.language_label.setStyleSheet(f"""
-            color: {ModernTheme.COLORS['text_secondary']};
-            font-size: 12px;
-            padding: 0px 2px;
-            border: none;
-            background: transparent;
-        """)
-        self.language_label.setFixedHeight(36)
-        model_section.addWidget(self.language_label)
-        
+        self.model_size_combo.setMinimumWidth(130)
+        self.model_size_combo.setToolTip("Larger models are more accurate but slower")
+
+        self.model_status_label = QLabel("")
+        self.model_status_label.setProperty("role", "badge")
+
+        self.load_model_btn = QPushButton("Load model folder")
+        self.load_model_btn.setProperty("variant", "subtle")
+        self.load_model_btn.setToolTip("Use Whisper model files from a folder on this computer")
+        self.load_model_btn.clicked.connect(self.load_model_folder)
+
+        model_row = QHBoxLayout()
+        model_row.setSpacing(12)
+        model_row.addWidget(self.model_size_combo)
+        model_row.addWidget(self.model_status_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        model_row.addStretch()
+        model_row.addWidget(self.load_model_btn)
+        self._add_settings_row(grid, 1, "Model", model_row)
+
+        # Language
         self.language_combo = QComboBox()
-        # Add common languages with their codes
         # Format: "Display Name (code)"
         languages = [
             "Auto-detect",
@@ -259,205 +195,85 @@ class MainWindow(QMainWindow):
         self.language_combo.addItems(languages)
         self.language_combo.setCurrentText(self.settings.get('transcription_language', 'Auto-detect'))
         self.language_combo.currentTextChanged.connect(self.on_language_changed)
-        self.language_combo.setStyleSheet(f"""
-            QComboBox {{
-                background-color: {ModernTheme.COLORS['surface']};
-                border: 1px solid {ModernTheme.COLORS['outline']};
-                border-radius: {ModernTheme.RADIUS['md']};
-                padding: 4px 8px;
-                font-size: 12px;
-                min-width: 120px;
-            }}
-            QComboBox::drop-down {{
-                border: none;
-            }}
-            QComboBox::down-arrow {{
-                image: none;
-                border-left: 4px solid transparent;
-                border-right: 4px solid transparent;
-                border-top: 4px solid {ModernTheme.COLORS['text_secondary']};
-            }}
-        """)
-        self.language_combo.setFixedSize(156, 36)
-        model_section.addWidget(self.language_combo)
-        
-        # Load model button
-        self.load_model_btn = QPushButton("Load Model Folder")
-        self.load_model_btn.clicked.connect(self.load_model_folder)
-        self.load_model_btn.setProperty("class", "secondary")
-        self.load_model_btn.setFixedSize(136, 36)
-        model_section.addWidget(self.load_model_btn)
-        
-        model_section.addStretch()
-        layout.addLayout(model_section)
-        
-        # Subtitle export section. Separate rows prevent hidden controls when
-        # subtitle formats and translation options are both visible.
-        subtitle_section = QVBoxLayout()
-        subtitle_section.setSpacing(6)
-        subtitle_header_row = QHBoxLayout()
-        subtitle_header_row.setSpacing(8)
-        subtitle_formats_row = QHBoxLayout()
-        subtitle_formats_row.setSpacing(8)
-        subtitle_translation_row = QHBoxLayout()
-        subtitle_translation_row.setSpacing(8)
-        
-        # Subtitle export checkbox
-        self.subtitle_export_checkbox = QCheckBox("Export Subtitles")
-        self.subtitle_export_checkbox.setStyleSheet(f"""
-            QCheckBox {{
-                color: {ModernTheme.COLORS['text_primary']};
-                font-size: 12px;
-                padding: 4px;
-            }}
-            QCheckBox::indicator {{
-                width: 16px;
-                height: 16px;
-                border: 2px solid {ModernTheme.COLORS['outline']};
-                border-radius: 3px;
-                background-color: {ModernTheme.COLORS['surface']};
-            }}
-            QCheckBox::indicator:checked {{
-                background-color: {ModernTheme.COLORS['success']};
-                border-color: {ModernTheme.COLORS['success']};
-            }}
-        """)
+        self.language_combo.setMinimumWidth(190)
+        self.language_combo.setToolTip("The language spoken in the videos")
+
+        language_row = QHBoxLayout()
+        language_row.addWidget(self.language_combo)
+        language_row.addStretch()
+        self.language_label = self._add_settings_row(grid, 2, "Language", language_row)
+
+        # Subtitles: export toggle, then format and translation rows when enabled
+        self.subtitle_export_checkbox = QCheckBox("Export subtitles")
+        self.subtitle_export_checkbox.setToolTip("Also save subtitle files timed to the speech")
         self.subtitle_export_checkbox.stateChanged.connect(self.on_subtitle_export_changed)
-        self.subtitle_export_checkbox.setFixedHeight(28)
-        subtitle_header_row.addWidget(self.subtitle_export_checkbox)
-        
-        # Faster-whisper checkbox for word-level timestamps
-        self.use_faster_whisper_checkbox = QCheckBox("Use Faster-Whisper (Word Timestamps)")
+
+        self.use_faster_whisper_checkbox = QCheckBox("Use faster-whisper (word timestamps)")
         self.use_faster_whisper_checkbox.setToolTip(
-            "Enable this for subtitle generation with accurate word-level timestamps.\n"
-            "Works on Windows! Recommended when exporting subtitles."
+            "Word-level timestamps give the most accurate subtitle timing.\n"
+            "Recommended when exporting subtitles."
         )
-        self.use_faster_whisper_checkbox.setStyleSheet(f"""
-            QCheckBox {{
-                color: {ModernTheme.COLORS['text_primary']};
-                font-size: 12px;
-                padding: 4px;
-            }}
-            QCheckBox::indicator {{
-                width: 16px;
-                height: 16px;
-                border: 2px solid {ModernTheme.COLORS['outline']};
-                border-radius: 3px;
-                background-color: {ModernTheme.COLORS['surface']};
-            }}
-            QCheckBox::indicator:checked {{
-                background-color: {ModernTheme.COLORS['primary']};
-                border-color: {ModernTheme.COLORS['primary']};
-            }}
-        """)
-        # Auto-enable faster-whisper when subtitles are enabled
-        self.use_faster_whisper_checkbox.setVisible(False)  # Initially hidden
+        # Auto-enabled (and shown) when subtitles are enabled
+        self.use_faster_whisper_checkbox.setVisible(False)
         self.use_faster_whisper_checkbox.stateChanged.connect(self.on_faster_whisper_changed)
-        self.use_faster_whisper_checkbox.setFixedHeight(28)
+
+        subtitle_header_row = QHBoxLayout()
+        subtitle_header_row.setSpacing(20)
+        subtitle_header_row.addWidget(self.subtitle_export_checkbox)
         subtitle_header_row.addWidget(self.use_faster_whisper_checkbox)
         subtitle_header_row.addStretch()
-        
-        # Subtitle format checkboxes (initially hidden)
+
+        # Formats (hidden until subtitles are enabled)
         self.subtitle_formats_group = QWidget()
         subtitle_formats_layout = QHBoxLayout(self.subtitle_formats_group)
         subtitle_formats_layout.setContentsMargins(0, 0, 0, 0)
-        subtitle_formats_layout.setSpacing(8)
-        
-        format_label = QLabel("Formats:")
-        format_label.setStyleSheet(f"""
-            color: {ModernTheme.COLORS['text_secondary']};
-            font-size: 12px;
-        """)
+        subtitle_formats_layout.setSpacing(14)
+
+        format_label = QLabel("Formats")
+        format_label.setProperty("role", "caption")
         subtitle_formats_layout.addWidget(format_label)
-        
-        # Format checkboxes
+
         self.srt_checkbox = QCheckBox("SRT")
         self.srt_checkbox.setChecked(True)
         self.vtt_checkbox = QCheckBox("VTT")
         self.ass_checkbox = QCheckBox("ASS")
-        
         for checkbox in [self.srt_checkbox, self.vtt_checkbox, self.ass_checkbox]:
-            checkbox.setStyleSheet(f"""
-                QCheckBox {{
-                    color: {ModernTheme.COLORS['text_secondary']};
-                    font-size: 11px;
-                }}
-                QCheckBox::indicator {{
-                    width: 14px;
-                    height: 14px;
-                }}
-            """)
             subtitle_formats_layout.addWidget(checkbox)
-        
-        # Max chars per line spinbox
-        self.max_chars_label = QLabel("Max chars/line:")
-        self.max_chars_label.setStyleSheet(f"""
-            color: {ModernTheme.COLORS['text_secondary']};
-            font-size: 12px;
-            margin-left: 12px;
-        """)
+
+        subtitle_formats_layout.addSpacing(10)
+        self.max_chars_label = QLabel("Max characters per line")
+        self.max_chars_label.setProperty("role", "caption")
         subtitle_formats_layout.addWidget(self.max_chars_label)
-        
+
         self.max_chars_spinbox = QSpinBox()
         self.max_chars_spinbox.setRange(20, 80)
         self.max_chars_spinbox.setValue(42)
-        self.max_chars_spinbox.setStyleSheet(f"""
-            QSpinBox {{
-                background-color: {ModernTheme.COLORS['surface']};
-                border: 1px solid {ModernTheme.COLORS['outline']};
-                border-radius: {ModernTheme.RADIUS['sm']};
-                padding: 2px 4px;
-                font-size: 11px;
-                max-width: 60px;
-            }}
-        """)
+        self.max_chars_spinbox.setMinimumWidth(70)
         subtitle_formats_layout.addWidget(self.max_chars_spinbox)
-        
+        subtitle_formats_layout.addStretch()
         self.subtitle_formats_group.hide()
-        subtitle_formats_row.addWidget(self.subtitle_formats_group)
-        subtitle_formats_row.addStretch()
-        
-        # Translation options section (initially hidden)
+
+        # Translation (hidden until subtitles are enabled)
         self.translation_group = QWidget()
         translation_layout = QHBoxLayout(self.translation_group)
         translation_layout.setContentsMargins(0, 0, 0, 0)
-        translation_layout.setSpacing(8)
-        
-        # Translation checkbox
+        translation_layout.setSpacing(10)
+
         self.translate_checkbox = QCheckBox("Translate")
         self.translate_checkbox.setToolTip(
-            "Translate subtitles to another language while preserving timestamps.\n"
-            "- PT to EN: Uses advanced TowerInstruct model (GPU required, best quality)\n"
-            "- Other languages: Uses Helsinki-NLP models (CPU, no API keys needed)\n"
-            "Falls back to standard translation if GPU not available."
+            "Translate the subtitles after they are created, keeping their timing.\n"
+            "Uses Helsinki-NLP models that run on this computer;\n"
+            "each language pair downloads once."
         )
-        self.translate_checkbox.setStyleSheet(f"""
-            QCheckBox {{
-                color: {ModernTheme.COLORS['text_primary']};
-                font-size: 12px;
-                padding: 4px;
-            }}
-            QCheckBox::indicator {{
-                width: 16px;
-                height: 16px;
-                border: 2px solid {ModernTheme.COLORS['outline']};
-                border-radius: 3px;
-                background: {ModernTheme.COLORS['surface']};
-            }}
-            QCheckBox::indicator:checked {{
-                background: {ModernTheme.COLORS['primary']};
-                border-color: {ModernTheme.COLORS['primary']};
-            }}
-        """)
         self.translate_checkbox.stateChanged.connect(self.on_translate_changed)
         translation_layout.addWidget(self.translate_checkbox)
-        
-        # Source language combo (initially hidden)
-        self.source_lang_label = QLabel("From:")
-        self.source_lang_label.setStyleSheet(f"color: {ModernTheme.COLORS['text_secondary']}; font-size: 12px;")
+        translation_layout.addSpacing(6)
+
+        self.source_lang_label = QLabel("From")
+        self.source_lang_label.setProperty("role", "caption")
         self.source_lang_label.hide()
         translation_layout.addWidget(self.source_lang_label)
-        
+
         self.source_lang_combo = QComboBox()
         self.source_lang_combo.addItems([
             "Auto-detect",
@@ -472,40 +288,15 @@ class MainWindow(QMainWindow):
             "English (en)"
         ])
         self.source_lang_combo.currentTextChanged.connect(lambda: self.check_translation_engine())
-        self.source_lang_combo.setStyleSheet(f"""
-            QComboBox {{
-                background: {ModernTheme.COLORS['surface']};
-                border: 1px solid {ModernTheme.COLORS['outline']};
-                border-radius: 6px;
-                padding: 4px 8px;
-                color: {ModernTheme.COLORS['text_primary']};
-                font-size: 12px;
-                min-width: 100px;
-            }}
-            QComboBox:hover {{
-                border-color: {ModernTheme.COLORS['primary']};
-            }}
-            QComboBox::drop-down {{
-                border: none;
-                padding-right: 4px;
-            }}
-            QComboBox::down-arrow {{
-                image: none;
-                border-left: 4px solid transparent;
-                border-right: 4px solid transparent;
-                border-top: 4px solid {ModernTheme.COLORS['text_tertiary']};
-                margin-right: 4px;
-            }}
-        """)
+        self.source_lang_combo.setMinimumWidth(150)
         self.source_lang_combo.hide()
         translation_layout.addWidget(self.source_lang_combo)
-        
-        # Target language combo (initially hidden)
-        self.target_lang_label = QLabel("To:")
-        self.target_lang_label.setStyleSheet(f"color: {ModernTheme.COLORS['text_secondary']}; font-size: 12px;")
+
+        self.target_lang_label = QLabel("To")
+        self.target_lang_label.setProperty("role", "caption")
         self.target_lang_label.hide()
         translation_layout.addWidget(self.target_lang_label)
-        
+
         self.target_lang_combo = QComboBox()
         self.target_lang_combo.addItems([
             "English (en)",
@@ -520,153 +311,188 @@ class MainWindow(QMainWindow):
         ])
         self.target_lang_combo.setCurrentIndex(0)  # Default to English
         self.target_lang_combo.currentTextChanged.connect(lambda: self.check_translation_engine())
-        self.target_lang_combo.setStyleSheet(self.source_lang_combo.styleSheet())
+        self.target_lang_combo.setMinimumWidth(150)
         self.target_lang_combo.hide()
         translation_layout.addWidget(self.target_lang_combo)
-        
-        # Add translation engine status label
+
+        # Translation engine badge
         self.translation_engine_label = QLabel("")
-        self.translation_engine_label.setMaximumWidth(260)
-        self.translation_engine_label.setToolTip("Translation engine selected for this language pair")
-        self.translation_engine_label.setStyleSheet(f"""
-            QLabel {{
-                color: {ModernTheme.COLORS['primary']};
-                font-size: 11px;
-                font-weight: bold;
-                padding: 2px 8px;
-                background: {ModernTheme.COLORS['primary']}20;
-                border-radius: 4px;
-            }}
-        """)
+        self.translation_engine_label.setProperty("role", "badge")
+        self.translation_engine_label.setToolTip("Translation engine used for this language pair")
         self.translation_engine_label.hide()
-        translation_layout.addWidget(self.translation_engine_label)
-        
+        translation_layout.addWidget(self.translation_engine_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        translation_layout.addStretch()
         self.translation_group.hide()
-        subtitle_translation_row.addWidget(self.translation_group)
-        subtitle_translation_row.addStretch()
-        
+
+        subtitle_section = QVBoxLayout()
+        subtitle_section.setSpacing(4)
         subtitle_section.addLayout(subtitle_header_row)
-        subtitle_section.addLayout(subtitle_formats_row)
-        subtitle_section.addLayout(subtitle_translation_row)
-        layout.addLayout(subtitle_section)
-        
+        subtitle_section.addWidget(self.subtitle_formats_group)
+        subtitle_section.addWidget(self.translation_group)
+        self._add_settings_row(grid, 3, "Subtitles", subtitle_section)
+
+        layout.addWidget(settings_panel)
+
         # Update model status based on detected models
         self.update_model_status()
-        
-        # Progress section (initially hidden)
+
+        # ---- Queue: header with actions, then the list ----------------------
+        queue_header = QHBoxLayout()
+        queue_header.setContentsMargins(2, 6, 0, 0)
+        queue_header.setSpacing(8)
+
+        queue_label = QLabel("Queue")
+        queue_label.setProperty("role", "heading")
+        queue_header.addWidget(queue_label)
+
+        self.queue_count_label = QLabel("")
+        self.queue_count_label.setProperty("role", "caption")
+        queue_header.addWidget(self.queue_count_label)
+        queue_header.addStretch()
+
+        self.add_files_btn = QPushButton("Add files")
+        self.add_files_btn.setToolTip("Add video or audio files to the queue")
+        self.add_files_btn.clicked.connect(self.add_files)
+        queue_header.addWidget(self.add_files_btn)
+
+        self.add_dir_btn = QPushButton("Add folder")
+        self.add_dir_btn.setToolTip("Add every supported file in a folder and its subfolders")
+        self.add_dir_btn.clicked.connect(self.add_directory)
+        queue_header.addWidget(self.add_dir_btn)
+
+        self.clear_btn = QPushButton("Clear queue")
+        self.clear_btn.setProperty("variant", "danger-ghost")
+        self.clear_btn.setToolTip("Remove all files from the queue")
+        self.clear_btn.clicked.connect(self.clear_queue)
+        queue_header.addWidget(self.clear_btn)
+        layout.addLayout(queue_header)
+
+        self.queue_list = QueueListWidget()
+        self.queue_list.setMinimumHeight(190)
+        self.queue_list.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        layout.addWidget(self.queue_list, 1)
+
+        # ---- Progress (shown while processing) ------------------------------
         self.progress_group = QWidget()
         progress_layout = QVBoxLayout(self.progress_group)
-        progress_layout.setContentsMargins(0, 4, 0, 4)
-        progress_layout.setSpacing(4)
-        
-        # Progress info
+        progress_layout.setContentsMargins(2, 2, 2, 0)
+        progress_layout.setSpacing(6)
+
         progress_info_layout = QHBoxLayout()
         self.current_file_label = QLabel("")
-        self.current_file_label.setStyleSheet("font-weight: 500;")
-        progress_info_layout.addWidget(self.current_file_label)
-        
+        self.current_file_label.setProperty("role", "strong")
+        progress_info_layout.addWidget(self.current_file_label, 1)
+
         self.time_estimate_label = QLabel("")
-        self.time_estimate_label.setStyleSheet(f"color: {ModernTheme.COLORS['text_tertiary']};")
+        self.time_estimate_label.setProperty("role", "caption")
         progress_info_layout.addWidget(self.time_estimate_label)
         progress_layout.addLayout(progress_info_layout)
-        
-        # Progress bar
+
         self.progress_bar = QProgressBar()
         self.progress_bar.setFixedHeight(6)
         self.progress_bar.setTextVisible(False)
         progress_layout.addWidget(self.progress_bar)
-        
-        # Status label
+        # The active queue row already shows this file's progress inline, so the
+        # bar stays hidden (it is still updated, for code that reads its value).
+        self.progress_bar.hide()
+
         self.status_label = QLabel("")
-        self.status_label.setStyleSheet(f"color: {ModernTheme.COLORS['text_tertiary']}; font-size: 11px;")
+        self.status_label.setProperty("role", "caption")
         progress_layout.addWidget(self.status_label)
-        
+
         self.progress_group.hide()
         layout.addWidget(self.progress_group)
-        
-        # Queue section
-        queue_header = QHBoxLayout()
-        queue_header.setContentsMargins(0, 4, 0, 0)
-        queue_header.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        queue_label = QLabel("Queue")
-        queue_label.setStyleSheet(f"""
-            font-size: 14px;
-            font-weight: 600;
-            color: {ModernTheme.COLORS['text_primary']};
-            border: none;
-            background: transparent;
-            padding: 0px;
-        """)
-        queue_label.setFixedHeight(28)
-        queue_header.addWidget(queue_label)
-        queue_header.addStretch()
-        
-        # Pause button
+
+        # ---- Run controls ---------------------------------------------------
+        run_bar = QHBoxLayout()
+        run_bar.setContentsMargins(0, 2, 0, 0)
+        run_bar.setSpacing(8)
+        run_bar.addStretch()
+
         self.pause_btn = QPushButton("Pause")
         self.pause_btn.clicked.connect(self.toggle_pause)
         self.pause_btn.setEnabled(False)
-        self.pause_btn.setProperty("class", "warning")
-        self.pause_btn.setFixedSize(86, 34)
+        self.pause_btn.setMinimumWidth(96)
         self.pause_btn.hide()
-        queue_header.addWidget(self.pause_btn)
-        layout.addLayout(queue_header)
-        
-        # Queue list
-        self.queue_list = QListWidget()
-        self.queue_list.setMinimumHeight(190)
-        self.queue_list.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.queue_list.setStyleSheet(f"""
-            QListWidget {{
-                border: 1px solid {ModernTheme.COLORS['outline']};
-                background-color: {ModernTheme.COLORS['surface']};
-                border-radius: {ModernTheme.RADIUS['sm']};
-            }}
-            QListWidget::item {{
-                padding: 6px;
-                border-bottom: 1px solid {ModernTheme.COLORS['outline']};
-            }}
-            QListWidget::item:last {{
-                border-bottom: none;
-            }}
-        """)
-        layout.addWidget(self.queue_list)
-        
-        # Start button
-        self.start_btn = QPushButton("Start Processing")
+        run_bar.addWidget(self.pause_btn)
+
+        self.start_btn = QPushButton("Start processing")
+        self.start_btn.setProperty("variant", "primary")
         self.start_btn.clicked.connect(self.start_processing)
         self.start_btn.setEnabled(False)
-        self.start_btn.setFixedHeight(42)
-        self.start_btn.setStyleSheet(f"""
-            QPushButton {{
-                background-color: {ModernTheme.COLORS['success']};
-                color: white;
-                padding: 8px 20px;
-                border: none;
-                border-radius: {ModernTheme.RADIUS['md']};
-                font-weight: 700;
-                font-size: 13px;
-                min-height: 36px;
-            }}
-            QPushButton:hover {{
-                background-color: #059669;
-            }}
-            QPushButton:disabled {{
-                background-color: {ModernTheme.COLORS['outline']};
-                color: {ModernTheme.COLORS['text_disabled']};
-            }}
-        """)
-        layout.addWidget(self.start_btn)
+        self.start_btn.setMinimumWidth(180)
+        self.start_btn.setMinimumHeight(36)
+        run_bar.addWidget(self.start_btn)
+        layout.addLayout(run_bar)
 
         # Timer for updating time estimates
         self.update_timer = QTimer()
         self.update_timer.timeout.connect(self.update_time_estimate)
         self.update_timer.start(1000)  # Update every second
-        
+
         # Initialize language code based on current selection
         self.on_language_changed(self.language_combo.currentText())
-        
+
+        # Start with focus on the queue so no button looks pre-selected
+        self.queue_list.setFocus()
+
         print("Interface initialization complete")
         logger.info("UI initialization completed")
+
+    @staticmethod
+    def _add_settings_row(grid: QGridLayout, row: int, title: str, content) -> QLabel:
+        """Add a labelled row to the settings grid and return the label."""
+        label = QLabel(title)
+        label.setProperty("role", "field")
+        label.setMinimumHeight(32)
+        label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        grid.addWidget(label, row, 0, Qt.AlignmentFlag.AlignTop)
+        grid.addLayout(content, row, 1)
+        return label
+
+    @staticmethod
+    def _repolish(widget) -> None:
+        """Re-apply the stylesheet after a styling property changed."""
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+        widget.update()
+
+    def _add_queue_item(self, file_path: Path) -> None:
+        """Append a queued row for file_path to the queue list.
+
+        The path is stored as str(Path(...)) so it matches the str(Path) lookups
+        in update_progress / handle_file_completed / handle_error. (Paths from
+        QFileDialog use forward slashes; Path normalizes them.)
+        """
+        file_path = Path(file_path)
+        item = QListWidgetItem(file_path.name)
+        item.setData(Qt.ItemDataRole.UserRole, str(file_path))
+        item.setToolTip(str(file_path))
+        set_item_status(item, QUEUED)
+        self.queue_list.addItem(item)
+
+    @staticmethod
+    def _set_queue_item_status(item: QListWidgetItem, status: str, progress=None) -> None:
+        """Update a queue row's displayed status (queued / in progress / done / failed)."""
+        set_item_status(item, status, progress)
+
+    def _refresh_output_label(self) -> None:
+        """Show where transcripts will be saved."""
+        if self.save_to_source_checkbox.isChecked():
+            text, empty = "Each transcript is saved next to its source file", False
+        elif self.output_directory:
+            text, empty = str(self.output_directory), False
+        else:
+            text, empty = "No folder selected", True
+        self.output_dir_label.setText(text)
+        self.output_dir_label.setToolTip("" if empty else text)
+        self.output_dir_label.setProperty("empty", empty)
+        self._repolish(self.output_dir_label)
+
+    def _refresh_queue_count(self) -> None:
+        """Show how many files are in the queue next to its heading."""
+        count = self.queue_manager.queue_size
+        self.queue_count_label.setText("" if count == 0 else f"{count} file{'s' if count != 1 else ''}")
 
     def closeEvent(self, event):
         """Handle application closure with proper thread cleanup."""
@@ -797,8 +623,7 @@ class MainWindow(QMainWindow):
             for i in range(self.queue_list.count()):
                 item = self.queue_list.item(i)
                 if str(current_item.file_path) == item.data(Qt.ItemDataRole.UserRole):
-                    item.setText(f"🔄 In Progress ({percent:.1f}%): {current_item.file_path.name}")
-                    item.setForeground(Qt.GlobalColor.blue)
+                    self._set_queue_item_status(item, IN_PROGRESS, percent)
                     break
         
         # Print progress to console (use newline to avoid overwriting debug output)
@@ -897,8 +722,7 @@ class MainWindow(QMainWindow):
             for i in range(self.queue_list.count()):
                 item = self.queue_list.item(i)
                 if str(file_path) == item.data(Qt.ItemDataRole.UserRole):
-                    item.setText(f"✓ Completed: {file_path.name}")
-                    item.setForeground(Qt.GlobalColor.darkGreen)
+                    self._set_queue_item_status(item, COMPLETED)
                     break
         else:
             error_msg = result.get('error', 'Unknown error')
@@ -909,8 +733,7 @@ class MainWindow(QMainWindow):
             for i in range(self.queue_list.count()):
                 item = self.queue_list.item(i)
                 if str(file_path) == item.data(Qt.ItemDataRole.UserRole):
-                    item.setText(f"❌ Failed: {file_path.name}")
-                    item.setForeground(Qt.GlobalColor.red)
+                    self._set_queue_item_status(item, FAILED)
                     break
 
     def handle_all_completed(self):
@@ -1004,8 +827,7 @@ class MainWindow(QMainWindow):
                 for i in range(self.queue_list.count()):
                     item = self.queue_list.item(i)
                     if str(failed_path) == item.data(Qt.ItemDataRole.UserRole):
-                        item.setText(f"❌ Failed: {failed_path.name}")
-                        item.setForeground(Qt.GlobalColor.red)
+                        self._set_queue_item_status(item, FAILED)
                         break
         except Exception:
             # Best-effort; the failure is still logged and shown in the queue list.
@@ -1031,10 +853,7 @@ class MainWindow(QMainWindow):
         files_added = 0
         for file_path in files:
             if self.queue_manager.add_file(file_path):
-                item = QListWidgetItem(f"⏳ Queued: {Path(file_path).name}")
-                item.setData(Qt.ItemDataRole.UserRole, str(file_path))
-                item.setForeground(Qt.GlobalColor.gray)
-                self.queue_list.addItem(item)
+                self._add_queue_item(Path(file_path))
                 files_added += 1
                 print(f"Added to queue: {Path(file_path).name}")
         
@@ -1093,10 +912,7 @@ class MainWindow(QMainWindow):
             files_added = 0
             for file_path in media_files:
                 if self.queue_manager.add_file(file_path):
-                    item = QListWidgetItem(f"⏳ Queued: {file_path.name}")
-                    item.setData(Qt.ItemDataRole.UserRole, str(file_path))
-                    item.setForeground(Qt.GlobalColor.gray)
-                    self.queue_list.addItem(item)
+                    self._add_queue_item(file_path)
                     files_added += 1
                     print(f"Added to queue: {file_path.name}")
             
@@ -1133,7 +949,7 @@ class MainWindow(QMainWindow):
         
         if directory:
             self.output_directory = Path(directory)
-            self.output_dir_label.setText(f"Output Directory: {directory}")
+            self._refresh_output_label()
             print(f"\nOutput directory set to: {directory}")
             self.update_start_button()
 
@@ -1156,15 +972,11 @@ class MainWindow(QMainWindow):
         """Handle save-to-source checkbox toggle."""
         if self._is_checked(state):
             self.output_dir_btn.setEnabled(False)
-            self.output_dir_label.setText("Output: Saving to each file's source folder")
             print("Save to source folder enabled")
         else:
             self.output_dir_btn.setEnabled(True)
-            if self.output_directory:
-                self.output_dir_label.setText(f"Output Directory: {self.output_directory}")
-            else:
-                self.output_dir_label.setText("Output Directory: Not Selected")
             print("Save to source folder disabled")
+        self._refresh_output_label()
         self.update_start_button()
 
     def clear_queue(self):
@@ -1199,6 +1011,7 @@ class MainWindow(QMainWindow):
 
     def update_start_button(self):
         """Update start button state based on queue and output directory."""
+        self._refresh_queue_count()
         enabled = (
             self.queue_manager.queue_size > 0 and
             (self.output_directory is not None or self.save_to_source_checkbox.isChecked()) and
@@ -1222,8 +1035,8 @@ class MainWindow(QMainWindow):
             self.worker.resume()
             self.is_paused = False
             self.pause_btn.setText("Pause")
-            self.pause_btn.setProperty("class", "warning")
-            self.pause_btn.setStyle(self.pause_btn.style())  # Force style refresh
+            self.pause_btn.setProperty("variant", "")
+            self._repolish(self.pause_btn)
             self.status_label.setText("Processing resumed")
             print("Processing resumed")
         else:
@@ -1231,21 +1044,10 @@ class MainWindow(QMainWindow):
             # typically within a second or two)
             self.worker.pause()
             self.is_paused = True
+            # While paused, Resume is the main action
             self.pause_btn.setText("Resume")
-            self.pause_btn.setStyleSheet(f"""
-                QPushButton {{
-                    background-color: {ModernTheme.COLORS['success']};
-                    color: white;
-                    padding: 6px 16px;
-                    border-radius: {ModernTheme.RADIUS['md']};
-                    font-weight: 700;
-                    font-size: 12px;
-                    min-height: 32px;
-                }}
-                QPushButton:hover {{
-                    background-color: #15803d;
-                }}
-            """)
+            self.pause_btn.setProperty("variant", "primary")
+            self._repolish(self.pause_btn)
             self.status_label.setText("Processing paused")
             print("Processing paused")
             
@@ -1350,16 +1152,9 @@ class MainWindow(QMainWindow):
             self.translation_engine_label.hide()
             return
 
-        self.translation_engine_label.setText("Helsinki-NLP Translation")
-        self.translation_engine_label.setStyleSheet(f"""
-            QLabel {{
-                color: {ModernTheme.COLORS['text_secondary']};
-                font-size: 11px;
-                padding: 2px 8px;
-                background: {ModernTheme.COLORS['surface']};
-                border-radius: 4px;
-            }}
-        """)
+        self.translation_engine_label.setText("Helsinki-NLP")
+        self.translation_engine_label.setProperty("tone", "neutral")
+        self._repolish(self.translation_engine_label)
         self.translation_engine_label.show()
     
     def get_selected_subtitle_formats(self):
@@ -1408,26 +1203,15 @@ class MainWindow(QMainWindow):
         model_path = self.settings.get_whisper_model_path()
         
         if model_path:
-            # Model found locally
-            self.model_status_label.setText(f"Model: {model_size} (Local)")
-            self.model_status_label.setStyleSheet(f"""
-                color: {ModernTheme.COLORS['success']};
-                font-size: 12px;
-                padding: 4px 8px;
-                border: 1px solid {ModernTheme.COLORS['success']};
-                border-radius: {ModernTheme.RADIUS['sm']};
-                background-color: {ModernTheme.COLORS['surface_variant']};
-                min-width: 200px;
-            """)
+            # A local model file was found for this size
+            self.model_status_label.setText("Local file found")
+            self.model_status_label.setProperty("tone", "ok")
+            self.model_status_label.setToolTip(f"{model_size}: {model_path}")
         else:
             # Model will be downloaded
-            self.model_status_label.setText(f"Model: {model_size} (Will download)")
-            self.model_status_label.setStyleSheet(f"""
-                color: {ModernTheme.COLORS['warning']};
-                font-size: 12px;
-                padding: 4px 8px;
-                border: 1px solid {ModernTheme.COLORS['warning']};
-                border-radius: {ModernTheme.RADIUS['sm']};
-                background-color: {ModernTheme.COLORS['surface_variant']};
-                min-width: 200px;
-            """)
+            self.model_status_label.setText("Downloads on first use")
+            self.model_status_label.setProperty("tone", "warn")
+            self.model_status_label.setToolTip(
+                f"The {model_size} model downloads the first time you start processing"
+            )
+        self._repolish(self.model_status_label)
