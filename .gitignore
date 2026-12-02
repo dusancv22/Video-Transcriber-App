@@ -394,5 +394,17 @@ __pycache__/
 build/
 dist/
 
+# Release archives
+*.zip
+
 # App runtime temp files (audio extraction workspace)
 temp/
+
+# Environment files (keep the example)
+.env
+.env.*
+!.env.example
+
+# Local AI-tool settings (machine-specific paths and permissions)
+.claude/settings.local.json
+.mcp.json
