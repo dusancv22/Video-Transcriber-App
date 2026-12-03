@@ -1,12 +1,15 @@
-"""Render docs/diagrams/architecture.html to the README's light and dark PNGs.
+"""Render the README diagram and the GitHub social preview.
 
-Uses Playwright's Chromium at device scale factor 2 (800 CSS px -> 1600 px wide).
+Uses Playwright's Chromium:
+- architecture.html at device scale factor 2 (800 CSS px -> 1600 px wide), light and dark
+- social-preview.html at exactly 1280 x 640 (needs docs/images/hero.png)
 
     pip install playwright
     python -m playwright install chromium
     python docs/diagrams/render.py
 
-Writes docs/images/architecture-light.png and docs/images/architecture-dark.png.
+Writes docs/images/architecture-light.png, docs/images/architecture-dark.png and
+docs/images/social-preview.png.
 """
 
 from pathlib import Path
@@ -31,6 +34,16 @@ def main() -> None:
             out = OUT_DIR / f"architecture-{theme}.png"
             page.locator("#canvas").screenshot(path=str(out))
             print(f"wrote {out}")
+
+        if (OUT_DIR / "hero.png").exists():
+            social = browser.new_page(viewport={"width": 1280, "height": 640}, device_scale_factor=1)
+            social.goto((HERE / "social-preview.html").as_uri())
+            social.wait_for_load_state("load")
+            out = OUT_DIR / "social-preview.png"
+            social.locator("#canvas").screenshot(path=str(out))
+            print(f"wrote {out}")
+        else:
+            print("skipped social-preview.png (docs/images/hero.png not found)")
         browser.close()
 
 

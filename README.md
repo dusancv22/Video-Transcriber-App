@@ -6,9 +6,7 @@ A Windows desktop app that turns your videos into clean, readable transcripts on
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)
 ![Platform: Windows](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)
 
-<!-- TODO screenshot: hero.png - main window, 4 demo files queued, the first "Done" and the second "In progress" with its inline progress bar, ETA visible below the queue.
-<img src="docs/images/hero.png" alt="Video Transcriber main window with four videos queued and one being transcribed, showing its progress and the estimated time remaining" width="100%">
--->
+<img src="docs/images/hero.png" alt="Video Transcriber main window: four demo files in the queue, two done, the third being transcribed with an inline progress bar, and the estimated time remaining below the queue" width="100%">
 
 ## What it does
 
@@ -35,15 +33,13 @@ Turning recorded video into text by hand is slow, and online transcription servi
 
 ## Screenshots
 
-<!-- TODO screenshot: settings.png - same window, "Export subtitles" and "Translate" ticked so the format and translation rows are visible, model dropdown open.
-<img src="docs/images/settings.png" alt="Model size dropdown open, with subtitle formats and translation options shown" width="100%">
-*Pick a model size and language, and optionally export subtitles and translate them.*
--->
+<img src="docs/images/settings.png" alt="Settings panel with Export subtitles and Translate ticked, showing the subtitle formats, line length and translation languages" width="100%">
 
-<!-- TODO demo: demo.gif (15 s) - click "Add files", pick 2-3 demo videos, "Start processing", progress runs, open the finished transcript.
-<img src="docs/images/demo.gif" alt="Adding videos, starting the batch, and opening the finished transcript" width="100%">
-*From adding videos to a finished transcript.*
--->
+*Pick a model size and language, and optionally export subtitles and translate them.*
+
+<img src="docs/images/demo.gif" alt="Four demo files are added to the queue, the batch runs file by file with live progress, and all four finish as Done" width="100%">
+
+*A real run on four short demo files, sped up during transcription.*
 
 ## How it works
 
