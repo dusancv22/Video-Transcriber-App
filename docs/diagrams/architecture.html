@@ -147,8 +147,13 @@
     stroke-width: 2.5;
     stroke-linecap: round;
   }
-  .wire.optional { stroke-dasharray: 6 6; }
-  .head { fill: var(--arrow); }
+  .wire.optional { stroke-dasharray: 4 8; }
+  .head {
+    fill: var(--arrow);
+    stroke: var(--arrow);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
 
   .pill {
     position: absolute;
@@ -176,26 +181,35 @@
   <div class="panel" style="top: 476px; height: 144px;"><div class="panel-label">Output</div></div>
 
   <!-- Connectors (drawn under the cards) -->
+  <!--
+    Each connector is a line plus its own arrowhead (no SVG markers, so the
+    line's rounded end never pokes past the tip). Lines start at the source
+    card's edge (hidden under the card) and end inside the head. Heads are
+    11 px long, 11 px wide, and their tips stop 6 px short of the target card.
+  -->
   <svg class="wires" width="800" height="648" viewBox="0 0 800 648" aria-hidden="true">
-    <defs>
-      <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse" markerUnits="strokeWidth">
-        <path class="head" d="M1 1.2 L9 5 L1 8.8 Z"/>
-      </marker>
-    </defs>
     <!-- Desktop app -> 1 Extract audio -->
-    <path class="wire" d="M357 114 H440" marker-end="url(#head)"/>
+    <path class="wire" d="M356 114 H428"/>
+    <polygon class="head" points="437,114 426,108.5 426,119.5"/>
     <!-- 1 Extract -> 2 Level -->
-    <path class="wire" d="M599 153 V184" marker-end="url(#head)"/>
+    <path class="wire" d="M599 152 V172"/>
+    <polygon class="head" points="599,181 593.5,170 604.5,170"/>
     <!-- 2 Level -> 3 Split -->
-    <path class="wire" d="M443 226 H360" marker-end="url(#head)"/>
-    <!-- 3 Split -> 4 Transcribe -->
-    <path class="wire" d="M201 265 V352" marker-end="url(#head)"/>
-    <!-- 4 Transcribe -> 5 Merge and clean up -->
-    <path class="wire" d="M357 394 H440" marker-end="url(#head)"/>
+    <path class="wire" d="M444 226 H372"/>
+    <polygon class="head" points="363,226 374,220.5 374,231.5"/>
+    <!-- 3 Split -> 4 Speech to text -->
+    <path class="wire" d="M201 264 V340"/>
+    <polygon class="head" points="201,349 195.5,338 206.5,338"/>
+    <!-- 4 Speech to text -> 5 Merge and clean up -->
+    <path class="wire" d="M356 394 H428"/>
+    <polygon class="head" points="437,394 426,388.5 426,399.5"/>
     <!-- 5 Merge -> Transcript -->
-    <path class="wire" d="M599 433 V520" marker-end="url(#head)"/>
-    <!-- 4 Transcribe -> Subtitles (optional) -->
-    <path class="wire optional" d="M201 433 V520" marker-end="url(#head)"/>
+    <path class="wire" d="M599 432 V508"/>
+    <polygon class="head" points="599,517 593.5,506 604.5,506"/>
+    <!-- 4 Speech to text -> Subtitles (optional). 76 px = 7 dashes of 4 + 6 gaps of 8,
+         so the line starts and ends on a dash. -->
+    <path class="wire optional" d="M201 432 V508"/>
+    <polygon class="head" points="201,517 195.5,506 206.5,506"/>
   </svg>
 
   <!-- Desktop app -->
