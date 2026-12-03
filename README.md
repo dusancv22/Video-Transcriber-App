@@ -12,13 +12,13 @@ A Windows desktop app that turns your videos into clean, readable transcripts on
 
 Turning recorded video into text by hand is slow, and online transcription services mean uploading your recordings to someone else's servers. Video Transcriber runs OpenAI's Whisper speech recognition model locally: you queue up a batch of videos, press start, and get a tidy `.txt` transcript for each one, plus optional subtitle files. Your recordings never leave your computer.
 
-**Download:** version 2.0.0 for Windows will be published on the [Releases page](https://github.com/dusancv22/Video-Transcriber-App/releases) as a multi-part 7-Zip archive, because the app with its GPU libraries is larger than GitHub's 2 GB file limit. To install it:
+**[Download Video Transcriber 2.0.0 for Windows](https://github.com/dusancv22/Video-Transcriber-App/releases/tag/v2.0.0)** (64-bit, Windows 10 or later). The app with its GPU libraries is larger than GitHub's 2 GB file limit, so it comes as a two-part 7-Zip archive. To install it:
 
-1. Download **all** `VideoTranscriber-v2.0.0-win64.7z.0NN` parts into the same folder.
+1. Download **both** `VideoTranscriber-v2.0.0-win64.7z.001` and `.002` from the release into the same folder.
 2. Open the `.001` part with [7-Zip](https://www.7-zip.org/) and extract it; 7-Zip joins the parts automatically.
 3. Run `VideoTranscriber\VideoTranscriber.exe`. You also need [FFmpeg](https://ffmpeg.org/download.html) on your `PATH`.
 
-`SHA256SUMS.txt` on the release lets you check the downloads. Until the release is up, [run it from source](#getting-started).
+The first transcription downloads the selected Whisper model (up to 2.9 GB for `large`), so it needs an internet connection and takes longer. `SHA256SUMS.txt` on the release lets you check the downloads. You can also [run it from source](#getting-started).
 
 ## Features
 
@@ -166,7 +166,7 @@ VideoTranscriber-Full.spec   PyInstaller build
 
 ## Status and roadmap
 
-**Works today:** everything listed under Features, tested on Windows 10 with an NVIDIA GPU.
+**Works today:** everything listed under Features, tested on Windows 10 with an NVIDIA GPU. A ready-to-run Windows build is on the [v2.0.0 release](https://github.com/dusancv22/Video-Transcriber-App/releases/tag/v2.0.0).
 
 **Known limitations:**
 
@@ -178,7 +178,6 @@ VideoTranscriber-Full.spec   PyInstaller build
 
 - Drag-and-drop files onto the window
 - Loading a local faster-whisper model folder, for fully offline installs
-- A published Windows release
 - Speaker labels (who said what)
 
 ## License
