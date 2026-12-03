@@ -12,9 +12,9 @@ A Windows desktop app that turns your videos into clean, readable transcripts on
 
 Turning recorded video into text by hand is slow, and online transcription services mean uploading your recordings to someone else's servers. Video Transcriber runs OpenAI's Whisper speech recognition model locally: you queue up a batch of videos, press start, and get a tidy `.txt` transcript for each one, plus optional subtitle files. Your recordings never leave your computer.
 
-**Download:** version 1.0.0 for Windows will be published on the [Releases page](https://github.com/dusancv22/Video-Transcriber-App/releases) as a multi-part 7-Zip archive, because the app with its GPU libraries is larger than GitHub's 2 GB file limit. To install it:
+**Download:** version 2.0.0 for Windows will be published on the [Releases page](https://github.com/dusancv22/Video-Transcriber-App/releases) as a multi-part 7-Zip archive, because the app with its GPU libraries is larger than GitHub's 2 GB file limit. To install it:
 
-1. Download **all** `VideoTranscriber-v1.0.0-win64.7z.0NN` parts into the same folder.
+1. Download **all** `VideoTranscriber-v2.0.0-win64.7z.0NN` parts into the same folder.
 2. Open the `.001` part with [7-Zip](https://www.7-zip.org/) and extract it; 7-Zip joins the parts automatically.
 3. Run `VideoTranscriber\VideoTranscriber.exe`. You also need [FFmpeg](https://ffmpeg.org/download.html) on your `PATH`.
 

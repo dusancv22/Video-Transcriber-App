@@ -55,35 +55,37 @@ GitHub limits each release file to 2 GiB, and the GPU build zips to 2.94 GB. Rel
 From the project folder, after building (7-Zip must be installed):
 
 ```bat
-mkdir dist\release-v1.0.0
-7z a -t7z -mx=1 -mmt=on -v1900m dist\release-v1.0.0\VideoTranscriber-v1.0.0-win64.7z dist\VideoTranscriber
-7z t dist\release-v1.0.0\VideoTranscriber-v1.0.0-win64.7z.001
+mkdir dist\release-v2.0.0
+7z a -t7z -mx=1 -mmt=on -v1900m dist\release-v2.0.0\VideoTranscriber-v2.0.0-win64.7z dist\VideoTranscriber
+7z t dist\release-v2.0.0\VideoTranscriber-v2.0.0-win64.7z.001
 ```
 
 Then write the checksums (Git Bash):
 
 ```bash
-cd dist/release-v1.0.0 && sha256sum VideoTranscriber-v1.0.0-win64.7z.0* > SHA256SUMS.txt
+cd dist/release-v2.0.0 && sha256sum VideoTranscriber-v2.0.0-win64.7z.0* > SHA256SUMS.txt
 ```
 
-`-v1900m` makes 1900 MiB parts, safely under the limit, and `-mx=1` (fast compression) keeps packing quick. For the v1.0.0 build this produced two parts, `.001` at 1,992,294,400 bytes and `.002` at 369,319,283 bytes (2.36 GB in total), in 21 seconds on the development machine; `7z t` reported "Everything is Ok" for all 4,936 entries. `dist/` is gitignored, so the parts never end up in the repository.
+`-v1900m` makes 1900 MiB parts, safely under the limit, and `-mx=1` (fast compression) keeps packing quick. For the v2.0.0 build this produced two parts, `.001` at 1,992,294,400 bytes and `.002` at 369,319,283 bytes (2.36 GB in total), in 21 seconds on the development machine; `7z t` reported "Everything is Ok" for all 4,936 entries. `dist/` is gitignored, so the parts never end up in the repository.
 
 ### Attach to the GitHub release
 
-Create the release with tag `v1.0.0` and attach every `VideoTranscriber-v1.0.0-win64.7z.0NN` part and `SHA256SUMS.txt`.
+Create the release with tag `v2.0.0` and attach every `VideoTranscriber-v2.0.0-win64.7z.0NN` part and `SHA256SUMS.txt`.
 
-### Release note for v1.0.0
+### Release note for v2.0.0
 
-> First public release of Video Transcriber, a Windows desktop app that turns videos into clean text transcripts with Whisper, entirely on your own PC.
+> Video Transcriber 2.0.0, a Windows desktop app that turns videos into clean text transcripts with Whisper, entirely on your own PC.
+>
+> **New since 1.0.0:** a redesigned interface; 45 selectable languages plus auto-detect; subtitle export (SRT, VTT, ASS) timed from word-level timestamps; optional subtitle translation with Helsinki-NLP models; WEBM and MP3 input; an option to save each transcript next to its source file; automatic levelling of quiet audio; and a ready-to-run Windows build.
 >
 > **Requirements:** Windows 10 or later (64-bit) and [FFmpeg](https://ffmpeg.org/download.html) on your `PATH`. An NVIDIA GPU is optional and much faster. The first transcription downloads the selected Whisper model (up to 2.9 GB for `large`), so it needs an internet connection and takes longer; after that the models are cached and the app works offline.
 >
 > **Install**
 >
-> 1. Download **all** `VideoTranscriber-v1.0.0-win64.7z.0NN` files below into the same folder. Every part is needed.
-> 2. Optional: check the downloads against `SHA256SUMS.txt`. In PowerShell, in that folder: `Get-FileHash VideoTranscriber-v1.0.0-win64.7z.* -Algorithm SHA256`
+> 1. Download **all** `VideoTranscriber-v2.0.0-win64.7z.0NN` files below into the same folder. Every part is needed.
+> 2. Optional: check the downloads against `SHA256SUMS.txt`. In PowerShell, in that folder: `Get-FileHash VideoTranscriber-v2.0.0-win64.7z.* -Algorithm SHA256`
 > 3. Install [7-Zip](https://www.7-zip.org/) if you don't have it.
-> 4. Right-click `VideoTranscriber-v1.0.0-win64.7z.001` and choose **7-Zip > Extract Here** (or open it in 7-Zip and click **Extract**). 7-Zip reads the other parts automatically.
+> 4. Right-click `VideoTranscriber-v2.0.0-win64.7z.001` and choose **7-Zip > Extract Here** (or open it in 7-Zip and click **Extract**). 7-Zip reads the other parts automatically.
 > 5. Open the extracted `VideoTranscriber` folder and run `VideoTranscriber.exe`. Keep the `_internal` folder next to it.
 
 ## Checking a build
