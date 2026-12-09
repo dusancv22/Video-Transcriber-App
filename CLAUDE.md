@@ -27,7 +27,7 @@ The Video Transcriber App is a desktop application that converts video files int
 ./venv/Scripts/python.exe run.py
 ```
 
-**IMPORTANT**: When the user asks to "run the app", ALWAYS use the virtual environment Python (`./venv/Scripts/python.exe`) and run in background mode. Never use system Python.
+To run the app, start it in the background with the virtual environment Python (`./venv/Scripts/python.exe`), not system Python. The dependencies are installed in the venv, and a foreground GUI would block the session.
 
 **Run tests:**
 ```bash
